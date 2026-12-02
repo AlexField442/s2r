@@ -4423,19 +4423,8 @@ TitleScreen:
 	move.w	#0,(Correct_cheat_entries).w
 	move.w	#0,(Correct_cheat_entries_2).w
 
-    if 0
-	; Sonic 2 Beta 4 reveals that these were the original instructions.
-	; The original source code may have been able to produce debug builds with this enabled.
 	move.w	#$101,(Level_select_flag).w
 	move.w	#$101,(Debug_mode_flag).w
-    else
-	nop
-	nop
-	nop
-	nop
-	nop
-	nop
-    endif
 
 	; Reset Sonic's position record buffer.
 	move.w	#4,(Sonic_Pos_Record_Index).w
@@ -4982,8 +4971,6 @@ Level_SkipTtlCard:
 	beq.s	+						; if not, branch
 	move.b	#ObjID_WaterSurface,(WaterSurface1+id).w	; load water surface object A
 	move.w	#$60,(WaterSurface1+x_pos).w			; set base X-position for surface A
-	move.b	#ObjID_WaterSurface,(WaterSurface2+id).w	; load water surface object B
-	move.w	#$120,(WaterSurface2+x_pos).w			; set base X-position for surface B
 +
 	cmpi.b	#chemical_plant_zone,(Current_Zone).w		; is this CPZ?
 	bne.s	+						; if not, branch
@@ -5131,7 +5118,6 @@ Level_MainLoop:
 	bne.w	Level						; if yes, branch
 
 	jsrto	JmpTo_DeformBgLayer				; scroll planes and do background deformation
-	bsr.w	UpdateWaterSurface				; update water surface position (swaying motion)
 	jsr	(RingsManager).l				; run the ring manager to load rings
 	cmpi.b	#casino_night_zone,(Current_Zone).w		; is this CNZ?
 	bne.s	+						; if not, branch
@@ -5258,47 +5244,6 @@ InitPlayers_TailsAlone:
 	addi_.w	#4,(MainCharacter+y_pos).w
 	rts
 ; End of function InitPlayers
-
-
-
-
-
-; ---------------------------------------------------------------------------
-; Subroutine to move the water or oil surface sprites to where the screen is at
-; (the closest match I could find to this subroutine in Sonic 1 is Obj1B_Action)
-; ---------------------------------------------------------------------------
-
-; ||||||||||||||| S U B R O U T I N E |||||||||||||||||||||||||||||||||||||||
-
-; sub_44E4:
-UpdateWaterSurface:
-	tst.b	(Water_flag).w
-	beq.s	++	; rts
-	move.w	(Camera_X_pos).w,d1
-    if fixBugs
-	; This function can cause the water surface's to be cut off at the
-	; left when the game is paused. This is because this function pushes
-	; the water surface sprite to the right every frame. To fix this,
-	; just avoid pushing the sprite to the right when the game is about
-	; to be paused.
-	move.b	(Ctrl_1_Press).w,d0 ; is Start button pressed?
-	or.b	(Ctrl_2_Press).w,d0 ; (either player)
-	andi.b	#button_start_mask,d0
-	bne.s	+
-    endif
-	btst	#0,(Level_frame_counter+1).w
-	beq.s	+
-	addi.w	#$20,d1
-+		; match obj x-position to screen position
-	move.w	d1,d0
-	addi.w	#$60,d0
-	move.w	d0,(WaterSurface1+x_pos).w
-	addi.w	#$120,d1
-	move.w	d1,(WaterSurface2+x_pos).w
-+
-	rts
-; End of function UpdateWaterSurface
-
 
 ; ||||||||||||||| S U B R O U T I N E |||||||||||||||||||||||||||||||||||||||
 
@@ -22072,6 +22017,7 @@ Obj11_MakeBdgSegment:
 	move.w	#0,(a2)+	; sub?_mapframe
 	addi.w	#$10,d3		; width of a log, x_pos for next log
 	dbf	d1,-	; repeat for d1 logs
+	move.b	#-1,mainspr_mapframe(a1)	; don't render the "main frame"
 +
 	rts
 ; End of function Obj11_MakeBdgSegment
@@ -30777,7 +30723,7 @@ BuildSprites_MultiDraw:
 +
 	moveq	#0,d1
 	move.b	mainspr_mapframe(a0),d1	; get current frame
-	beq.s	+
+	bmi.s	+
 	add.w	d1,d1
 	movea.l	a5,a1
 	adda.w	(a1,d1.w),a1
@@ -31472,7 +31418,7 @@ BuildSprites_P2_MultiDraw:
 +
 	moveq	#0,d1
 	move.b	mainspr_mapframe(a0),d1
-	beq.s	+
+	bmi.s	+
 	add.w	d1,d1
 	movea.l	a5,a1
 	adda.w	(a1,d1.w),a1
@@ -46342,9 +46288,9 @@ Obj13_MapUnc_20528:	include "mappings/sprite/obj13.asm"
 
 
 ; ===========================================================================
-; ----------------------------------------------------------------------------
-; Object 04 - Surface of the water - water surface
-; ----------------------------------------------------------------------------
+; ---------------------------------------------------------------------------
+; Object 04 - Water surface
+; ---------------------------------------------------------------------------
 
 Obj04:
 	moveq	#0,d0
@@ -46365,8 +46311,15 @@ Obj04_Init:
 	move.w	#make_art_tile(ArtTile_ArtNem_WaterSurface,0,1),art_tile(a0)
 	jsrto	JmpTo12_Adjust2PArtPointer
 	move.b	#1<<render_flags.level_fg,render_flags(a0)
-	move.b	#256/2,width_pixels(a0)
-	move.w	x_pos(a0),objoff_30(a0)
+	bset	#render_flags.multi_sprite,render_flags(a0)
+	move.b	#256/2,mainspr_width(a0)
+	move.b	#1,mainspr_childsprites(a0)
+
+	lea	sub2_x_pos(a0),a2			; starting address for subsprite position data
+	move.w	x_pos(a0),(a2)
+	addi.w	#$C0,(a2)+
+	move.w	y_pos(a0),(a2)
+
 	cmpi.b	#aquatic_ruin_zone,(Current_Zone).w
 	bne.s	Obj04_Action
 	addq.b	#2,routine(a0) ; Obj04_Action2
@@ -46386,22 +46339,16 @@ Obj04_Init:
 ; ===========================================================================
 ; loc_20930:
 Obj04_Action:
-	move.w	(Water_Level_1).w,d1
-	move.w	d1,y_pos(a0)
+	bsr.w	Obj04_SwayingMotion
+
 	tst.b	objoff_32(a0)
 	bne.s	Obj04_Animate
-    if fixBugs
-	move.b	(Ctrl_1_Press).w,d0 ; is Start button pressed?
-	or.b	(Ctrl_2_Press).w,d0 ; (either player)
+	move.b	(Ctrl_1_Press).w,d0			; is Start button pressed?
+	or.b	(Ctrl_2_Press).w,d0			; (either player)
 	andi.b	#button_start_mask,d0
-    else
-	; This only checks player 1, causing the water to look weird if
-	; player 2 pauses the game instead.
-	btst	#button_start,(Ctrl_1_Press).w	; is Start button pressed?
-    endif
-	beq.s	loc_20962		; if not, branch
-	addq.b	#3,mapping_frame(a0)	; use different frames
-	move.b	#1,objoff_32(a0)	; stop animation
+	beq.s	loc_20962				; if not, branch
+	addq.b	#3,d2					; use different frames
+	move.b	#1,objoff_32(a0)			; stop animation
 	bra.s	Obj04_Display
 ; ===========================================================================
 ; loc_20952:
@@ -46409,26 +46356,21 @@ Obj04_Animate:
 	tst.w	(Game_paused).w		; is the game paused?
 	bne.s	Obj04_Display		; if yes, branch
 	move.b	#0,objoff_32(a0)	; resume animation
-	subq.b	#3,mapping_frame(a0)	; use normal frames
+	subq.b	#3,d2			; use normal frames
 
 loc_20962:
-
-    if ~~fixBugs
-Obj04_Display:
-    endif
-	; This code should be skipped when the game is paused, but is isn't.
-	; This causes the wrong sprite to display when the game is paused.
 	lea	(Anim_obj04).l,a1
 	moveq	#0,d1
 	move.b	anim_frame(a0),d1
-	move.b	(a1,d1.w),mapping_frame(a0)
+	move.b	(a1,d1.w),d2
 	addq.b	#1,anim_frame(a0)
 	andi.b	#$3F,anim_frame(a0)
 
-    if fixBugs
 Obj04_Display:
-    endif
-	jmpto	JmpTo10_DisplaySprite
+	move.b	d2,mainspr_mapframe(a0)
+	move.b	d2,sub2_mapframe(a0)
+	move.w	#object_display_list_size*0,d0
+	jmp	(DisplaySprite3).l
 ; ===========================================================================
 ; water sprite animation 'script' (custom format for this object)
 ; byte_20982:
@@ -46439,55 +46381,76 @@ Anim_obj04:
 	dc.b 1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0
 	even
 ; ===========================================================================
-; loc_209C2:
-Obj04_Action2:
+
+Obj04_SwayingMotion:
+	move.w	(Camera_X_pos).w,d1			; get camera X position
+	andi.w	#$FFC0,d1				; round down to $40
+	addi.w	#$60,d1					; add initial position
+
+	move.b	(Ctrl_1_Press).w,d0	 		; is Start button pressed?
+	or.b	(Ctrl_2_Press).w,d0 			; (either player)
+	andi.b	#button_start_mask,d0
+	bne.s	+
+	btst	#0,(Level_frame_counter+1).w
+	beq.s	+
+	addi.w	#$20,d1
++
+	; match obj x-position to screen position
+	move.w	d1,x_pos(a0)
 	move.w	(Water_Level_1).w,d1
 	move.w	d1,y_pos(a0)
+
+	lea	sub2_x_pos(a0),a2			; starting address for subsprite position data
+	move.w	x_pos(a0),(a2)
+	addi.w	#$C0,(a2)+
+	move.w	y_pos(a0),(a2)
+
+	moveq	#0,d2
+	move.b	mainspr_mapframe(a0),d2			; for quick edits and copying
+	rts
+; ===========================================================================
+; loc_209C2:
+Obj04_Action2:
+	bsr.s	Obj04_SwayingMotion
+
 	tst.b	objoff_32(a0)
 	bne.s	Obj04_Animate2
-    if fixBugs
-	move.b	(Ctrl_1_Press).w,d0 ; is Start button pressed?
-	or.b	(Ctrl_2_Press).w,d0 ; (either player)
+	move.b	(Ctrl_1_Press).w,d0 			; is Start button pressed?
+	or.b	(Ctrl_2_Press).w,d0 			; (either player)
 	andi.b	#button_start_mask,d0
-    else
-	; This only checks player 1, causing the water to look weird if
-	; player 2 pauses the game instead.
-	btst	#button_start,(Ctrl_1_Press).w	; is Start button pressed?
-    endif
-	beq.s	loc_209F4		; if not, branch
-	addq.b	#2,mapping_frame(a0)    ; use different frames
-	move.b	#1,objoff_32(a0)		; stop animation
-	bra.s	BranchTo_JmpTo10_DisplaySprite
+	beq.s	loc_209F4				; if not, branch
+	addq.b	#2,d2		   		 	; use different frames
+	move.b	#1,objoff_32(a0)			; stop animation
+	bra.w	Obj04_Display
 ; ===========================================================================
 ; loc_209E4:
 Obj04_Animate2:
 	tst.w	(Game_paused).w	; is the game paused?
-	bne.s	BranchTo_JmpTo10_DisplaySprite	; if yes, branch
-	move.b	#0,objoff_32(a0)	; resume animation
-	subq.b	#2,mapping_frame(a0)	; use normal frames
+	bne.w	Obj04_Display				; if yes, branch
+	move.b	#0,objoff_32(a0)			; resume animation
+	subq.b	#2,d2					; use normal frames
 
 loc_209F4:
 	subq.b	#1,anim_frame_duration(a0)
-	bpl.s	BranchTo_JmpTo10_DisplaySprite
+	bpl.w	Obj04_Display
 	move.b	#5,anim_frame_duration(a0)
-	addq.b	#1,mapping_frame(a0)
-	andi.b	#1,mapping_frame(a0)
-
-BranchTo_JmpTo10_DisplaySprite ; BranchTo
-	jmpto	JmpTo10_DisplaySprite
+	addq.b	#1,d2
+	andi.b	#1,d2
+	bra.w	Obj04_Display
 ; ===========================================================================
-; -------------------------------------------------------------------------------
+; ---------------------------------------------------------------------------
 ; sprite mappings
-; -------------------------------------------------------------------------------
+; ---------------------------------------------------------------------------
 Obj04_MapUnc_20A0E:	include "mappings/sprite/obj04_a.asm"
-; -------------------------------------------------------------------------------
+; ---------------------------------------------------------------------------
 ; sprite mappings
-; -------------------------------------------------------------------------------
+; ---------------------------------------------------------------------------
 Obj04_MapUnc_20AFE:	include "mappings/sprite/obj04_b.asm"
+
 ; ===========================================================================
-; ----------------------------------------------------------------------------
+; ---------------------------------------------------------------------------
 ; Object 49 - Waterfall from EHZ
-; ----------------------------------------------------------------------------
+; ---------------------------------------------------------------------------
 ; Sprite_20B9E:
 Obj49:
 	moveq	#0,d0

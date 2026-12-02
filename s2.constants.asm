@@ -1126,13 +1126,12 @@ TitleCard_Left:			; level title card: red part on the left
 				ds.b	object_size
 				ds.b	object_size
 				ds.b	object_size
+				ds.b	object_size
 
 CPZPylon:			; Pylon in the foreground in CPZ
 				ds.b	object_size
 WaterSurface1:			; First water surface
 Oil:				; Oil at the bottom of OOZ
-				ds.b	object_size
-WaterSurface2:			; Second water surface
 				ds.b	object_size
 Reserved_Object_RAM_End:
 
