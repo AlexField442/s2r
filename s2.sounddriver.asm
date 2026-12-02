@@ -50,7 +50,7 @@ FixDriverBugs = fixBugs
 	; 	+13h	-- original tempo for speed shoe restore
 	; 	+14h	-- Speed shoes flag
 	; 	+15h	-- If 80h, FM Channel 6 is NOT in use (DAC enabled)
-	; 	+16h	-- value of which music bank to use (0 for MusicPoint1, $80 for MusicPoint2)
+	; 	+16h	-- value of which music bank to use
 	; 	+17h	-- Pal mode flag
 	;
 	; ** zTracksSongStart starts @ +18h
@@ -294,6 +294,11 @@ endpad := $
 ; Function to turn a 68k address into a word the Z80 can use to access it,
 ; assuming the correct bank has been switched to first
 zmake68kPtr function addr,zROMWindow+(addr&7FFFh)
+zmake68kBank function addr,(((addr&3F8000h)/zROMWindow))
+zmakePlaylistEntry macro addr,val
+	db   zmake68kBank(addr),val
+	dw   zmake68kPtr(addr)
+	endm
 
 ; Function to turn a sample rate into a djnz loop counter
 pcmLoopCounterBase function sampleRate,baseCycles, 1+(Z80_Clock/(sampleRate)-(baseCycles)+(13/2))/13
@@ -1591,37 +1596,33 @@ zBGMLoad:
 	add	hl,de				; Offset by 16-bit version of song index to proper tempo
 	ld	a,(hl)				; Get value at this location -> 'a'
 	ld	(zAbsVar.TempoTurbo),a		; Store 'a' here (provides an alternate tempo or something for speed up mode)
+
 	ld	hl,zMasterPlaylist		; Get address of the zMasterPlaylist
 	add	hl,de				; Add the 16-bit offset here
-	ld	a,(hl)				; Get "fixed" index
-	ld	b,a				; 'a' -> 'b'
-	; The following instructions enable a bankswitch routine
-	and	80h				; Get only 'bank' bit
-	ld	(zAbsVar.MusicBankNumber),a	; Store this (use to enable alternate bank)
-	ld	a,b				; Restore 'a'
+	add	hl,de				; Add the 16-bit offset here
+	add	hl,de				; Add the 16-bit offset here
+	add	hl,de				; Add the 16-bit offset here
+	ld	a,(hl)				; Get bank index
+	inc	hl				; Advance pointer
+	ld	(zAbsVar.MusicBankNumber),a	; Store bank index
+	ld	a,(hl)				; Get song flags
+	inc	hl				; Advance pointer
 	add	a,a				; Adding a+a causes a possible overflow and a multiplication by 2
-	add	a,a				; Now multiplied by 4 and another possible overflow
+	add	a,a				; Now multiplied by 4
 	ld	c,a				; Result -> 'c'
-	ccf					; Invert carry flag...
-	sbc	a,a				; ... so that this sets a to FFh if bit 6 of original a was clear (allow PAL double-update), zero otherwise (do not allow PAL double-update)
-	ld	(zAbsVar.IsPalFlag),a		; Set IsPalFlag
+	ccf					; Clear carry flag...
+	sbc	a,a				; ...reverse subtract with carry that was set to zero ... umm.. a=0 in a funny way?
+	ld	(zAbsVar.IsPalFlag),a		; Clear IsPalFlag?
 	ld	a,c				; Put prior multiply result back in
 	add	a,a				; Now multiplied by 8!
-	sbc	a,a				; This is FFh if bit 5 of original a was set (uncompressed song), zero otherwise (compressed song)
+	sbc	a,a				; This is nonzero if bit 5 of original a is set, zero otherwise (uncompressed song flag)
 	push	af				; Backing up result...?
-	ld	a,b				; Put 80h based index -> 'a'
-	and	1Fh				; Strip the flag bits
-	add	a,a				; multiply by 2; now 'a' is offset into music table, save for the $8000
-	ld	e,a
-	ld	d,0				; de = a
-	ld	hl,zROMWindow
-	add	hl,de				; "hl" now contains 2-byte offset for music address table lookup
+	ld	e,(hl)				; Read low byte of pointer into e
+	inc	hl				; Advance pointer
+	ld	d,(hl)				; Read high byte of pointer into d
 	push	hl				; Save 'hl' (will be damaged by bank switch)
 	call	zBankSwitchToMusic		; Bank switch to start of music in ROM!
 	pop	hl				; Restore 'hl'
-	ld	e,(hl)
-	inc	hl
-	ld	d,(hl)				; Getting offset within bank to music -> de
 
 	; If we bypass the Saxman decompressor, the Z80 engine starts
 	; with the assumption that we're already decompressed with 'de' pointing
@@ -2588,14 +2589,14 @@ zFMNoteOff:
 ; zsub_C63:
 zBankSwitchToMusic:
 	ld	a,(zAbsVar.MusicBankNumber)
-	or	a
-	jr	nz,zSwitchToBank2
-
-	bankswitch MusicPoint1
-	ret
-
-zSwitchToBank2:
-	bankswitch MusicPoint2
+	ld	hl,zBankRegister
+	ld	(hl),a
+	rept 7
+		rra
+		ld	(hl),a
+	endm
+	xor	a
+	ld	(hl),a
 	ret
 ; End of function zBankSwitchToMusic
 
@@ -3418,51 +3419,39 @@ zPSG_Env13:
 
 ;	END of zPSG_EnvTbl -------------------------------
 
-; Stuff for zMasterPlaylist.
-z80_bank_size = 8000h
-getZ80BankOffset function label, label # z80_bank_size
-getZ80BankBase function label, label - getZ80BankOffset(label)
-withinSameZ80Bank function label1, label2, getZ80BankBase(label1) == getZ80BankBase(label2)
-
-MusFlag_SlowerOnPAL = 1 << 6 ; Song should play slower on PAL consoles.
-
-music_metadata macro DATA,FLAGS
-	db	(withinSameZ80Bank(DATA.pointer, MusicPoint2)<<7)|((~~DATA.is_compressed)<<5)|(FLAGS)|(getZ80BankOffset(DATA.pointer)/2)
-    endm
-
 ; zbyte_11F5h
 zMasterPlaylist:
-zMusIDPtr_2PResult:	music_metadata Mus_2PResult
-zMusIDPtr_EHZ:		music_metadata Mus_EHZ
-zMusIDPtr_MCZ_2P:	music_metadata Mus_MCZ_2P
-zMusIDPtr_OOZ:		music_metadata Mus_OOZ
-zMusIDPtr_MTZ:		music_metadata Mus_MTZ
-zMusIDPtr_HTZ:		music_metadata Mus_HTZ
-zMusIDPtr_ARZ:		music_metadata Mus_ARZ
-zMusIDPtr_CNZ_2P:	music_metadata Mus_CNZ_2P
-zMusIDPtr_CNZ:		music_metadata Mus_CNZ
-zMusIDPtr_DEZ:		music_metadata Mus_DEZ
-zMusIDPtr_MCZ:		music_metadata Mus_MCZ
-zMusIDPtr_EHZ_2P:	music_metadata Mus_EHZ_2P
-zMusIDPtr_SCZ:		music_metadata Mus_SCZ
-zMusIDPtr_CPZ:		music_metadata Mus_CPZ
-zMusIDPtr_WFZ:		music_metadata Mus_WFZ
-zMusIDPtr_HPZ:		music_metadata Mus_HPZ
-zMusIDPtr_Options:	music_metadata Mus_Options
-zMusIDPtr_SpecStage:	music_metadata Mus_SpecStage
-zMusIDPtr_Boss:		music_metadata Mus_Boss
-zMusIDPtr_EndBoss:	music_metadata Mus_EndBoss
-zMusIDPtr_Ending:	music_metadata Mus_Ending
-zMusIDPtr_SuperSonic:	music_metadata Mus_SuperSonic
-zMusIDPtr_Invincible:	music_metadata Mus_Invincible
-zMusIDPtr_ExtraLife:	music_metadata Mus_ExtraLife
-zMusIDPtr_Title:	music_metadata Mus_Title
-zMusIDPtr_EndLevel:	music_metadata Mus_EndLevel
-zMusIDPtr_GameOver:	music_metadata Mus_GameOver
-zMusIDPtr_Continue:	music_metadata Mus_Continue
-zMusIDPtr_Emerald:	music_metadata Mus_Emerald
-zMusIDPtr_Credits:	music_metadata Mus_Credits
-zMusIDPtr_Countdown:	music_metadata Mus_Drowning,MusFlag_SlowerOnPAL
+zMusIDPtr_2PResult:	zmakePlaylistEntry Mus_2PResult,0
+zMusIDPtr_EHZ:		zmakePlaylistEntry Mus_EHZ,0
+zMusIDPtr_MCZ_2P:	zmakePlaylistEntry Mus_MCZ_2P,0
+zMusIDPtr_OOZ:		zmakePlaylistEntry Mus_OOZ,0
+zMusIDPtr_MTZ:		zmakePlaylistEntry Mus_MTZ,0
+zMusIDPtr_HTZ:		zmakePlaylistEntry Mus_HTZ,0
+zMusIDPtr_ARZ:		zmakePlaylistEntry Mus_ARZ,0
+zMusIDPtr_CNZ_2P:	zmakePlaylistEntry Mus_CNZ_2P,0
+zMusIDPtr_CNZ:		zmakePlaylistEntry Mus_CNZ,0
+zMusIDPtr_DEZ:		zmakePlaylistEntry Mus_DEZ,0
+zMusIDPtr_MCZ:		zmakePlaylistEntry Mus_MCZ,0
+zMusIDPtr_EHZ_2P:	zmakePlaylistEntry Mus_EHZ_2P,0
+zMusIDPtr_SCZ:		zmakePlaylistEntry Mus_SCZ,0
+zMusIDPtr_CPZ:		zmakePlaylistEntry Mus_CPZ,0
+zMusIDPtr_WFZ:		zmakePlaylistEntry Mus_WFZ,0
+zMusIDPtr_HPZ:		zmakePlaylistEntry Mus_HPZ,0
+zMusIDPtr_Options:	zmakePlaylistEntry Mus_Options,0
+zMusIDPtr_SpecStage:	zmakePlaylistEntry Mus_SpecStage,0
+zMusIDPtr_Boss:		zmakePlaylistEntry Mus_Boss,0
+zMusIDPtr_EndBoss:	zmakePlaylistEntry Mus_EndBoss,0
+zMusIDPtr_Ending:	zmakePlaylistEntry Mus_Ending,0
+zMusIDPtr_SuperSonic:	zmakePlaylistEntry Mus_SuperSonic,0
+zMusIDPtr_Invincible:	zmakePlaylistEntry Mus_Invincible,0
+zMusIDPtr_ExtraLife:	zmakePlaylistEntry Mus_ExtraLife,20h
+zMusIDPtr_Title:	zmakePlaylistEntry Mus_Title,0
+zMusIDPtr_EndLevel:	zmakePlaylistEntry Mus_EndLevel,0
+zMusIDPtr_GameOver:	zmakePlaylistEntry Mus_GameOver,20h
+zMusIDPtr_Continue:	zmakePlaylistEntry Mus_Continue,0
+zMusIDPtr_Emerald:	zmakePlaylistEntry Mus_Emerald,20h
+zMusIDPtr_Credits:	zmakePlaylistEntry Mus_Credits,20h
+zMusIDPtr_Countdown:	zmakePlaylistEntry Mus_Drowning,40h
 zMusIDPtr__End:
 
 ; Tempo with speed shoe tempo for each song

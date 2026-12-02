@@ -90172,251 +90172,6 @@ PlrList_ResultsTails: plrlistheader
 	plreq ArtTile_ArtNem_Perfect, ArtNem_Perfect
 PlrList_ResultsTails_End
 
-
-
-
-;---------------------------------------------------------------------------------------
-; Weird revision-specific duplicates of portions of the PLR lists (unused)
-;---------------------------------------------------------------------------------------
-    if gameRevision=0
-	; half of PlrList_ResultsTails
-	plreq ArtTile_ArtNem_MiniCharacter, ArtNem_MiniTails
-	plreq ArtTile_ArtNem_Perfect, ArtNem_Perfect
-PlrList_ResultsTails_Dup_End
-	dc.l	0
-    elseif gameRevision=2
-	; half of the EHZ boss PLR list
-	dc.w tiles_to_bytes(ArtTile_ArtNem_FieryExplosion)
-PlrList_EhzBoss_Dup_End
-;---------------------------------------------------------------------------------------
-; PATTERN LOAD REQUEST LIST (duplicate)
-; HTZ Boss
-;---------------------------------------------------------------------------------------
-PlrList_HtzBoss_Dup: plrlistheader
-	plreq ArtTile_ArtNem_Eggpod_2, ArtNem_Eggpod
-	plreq ArtTile_ArtNem_HTZBoss, ArtNem_HTZBoss
-	plreq ArtTile_ArtNem_FieryExplosion, ArtNem_FieryExplosion
-	plreq ArtTile_ArtNem_BossSmoke_2, ArtNem_BossSmoke
-PlrList_HtzBoss_Dup_End
-;---------------------------------------------------------------------------------------
-; PATTERN LOAD REQUEST LIST (duplicate)
-; ARZ Boss
-;---------------------------------------------------------------------------------------
-PlrList_ArzBoss_Dup: plrlistheader
-	plreq ArtTile_ArtNem_Eggpod_4, ArtNem_Eggpod
-	plreq ArtTile_ArtNem_ARZBoss, ArtNem_ARZBoss
-	plreq ArtTile_ArtNem_FieryExplosion, ArtNem_FieryExplosion
-PlrList_ArzBoss_Dup_End
-;---------------------------------------------------------------------------------------
-; PATTERN LOAD REQUEST LIST (duplicate)
-; MCZ Boss
-;---------------------------------------------------------------------------------------
-PlrList_MczBoss_Dup: plrlistheader
-	plreq ArtTile_ArtNem_Eggpod_4, ArtNem_Eggpod
-	plreq ArtTile_ArtNem_MCZBoss, ArtNem_MCZBoss
-	plreq ArtTile_ArtNem_FieryExplosion, ArtNem_FieryExplosion
-PlrList_MczBoss_Dup_End
-;---------------------------------------------------------------------------------------
-; PATTERN LOAD REQUEST LIST (duplicate)
-; CNZ Boss
-;---------------------------------------------------------------------------------------
-PlrList_CnzBoss_Dup: plrlistheader
-	plreq ArtTile_ArtNem_Eggpod_4, ArtNem_Eggpod
-	plreq ArtTile_ArtNem_CNZBoss, ArtNem_CNZBoss
-	plreq ArtTile_ArtNem_FieryExplosion, ArtNem_FieryExplosion
-PlrList_CnzBoss_Dup_End
-;---------------------------------------------------------------------------------------
-; PATTERN LOAD REQUEST LIST (duplicate)
-; MTZ Boss
-;---------------------------------------------------------------------------------------
-PlrList_MtzBoss_Dup: plrlistheader
-	plreq ArtTile_ArtNem_Eggpod_4, ArtNem_Eggpod
-	plreq ArtTile_ArtNem_MTZBoss, ArtNem_MTZBoss
-	plreq ArtTile_ArtNem_EggpodJets_2, ArtNem_EggpodJets
-	plreq ArtTile_ArtNem_FieryExplosion, ArtNem_FieryExplosion
-PlrList_MtzBoss_Dup_End
-;---------------------------------------------------------------------------------------
-; PATTERN LOAD REQUEST LIST (duplicate)
-; OOZ Boss
-;---------------------------------------------------------------------------------------
-PlrList_OozBoss_Dup: plrlistheader
-	plreq ArtTile_ArtNem_OOZBoss, ArtNem_OOZBoss
-	plreq ArtTile_ArtNem_FieryExplosion, ArtNem_FieryExplosion
-PlrList_OozBoss_Dup_End
-;---------------------------------------------------------------------------------------
-; PATTERN LOAD REQUEST LIST (duplicate)
-; Fiery Explosion
-;---------------------------------------------------------------------------------------
-PlrList_FieryExplosion_Dup: plrlistheader
-	plreq ArtTile_ArtNem_FieryExplosion, ArtNem_FieryExplosion
-PlrList_FieryExplosion_Dup_End
-;---------------------------------------------------------------------------------------
-; PATTERN LOAD REQUEST LIST (duplicate)
-; Death Egg
-;---------------------------------------------------------------------------------------
-PlrList_DezBoss_Dup: plrlistheader
-	plreq ArtTile_ArtNem_DEZBoss, ArtNem_DEZBoss
-PlrList_DezBoss_Dup_End
-;---------------------------------------------------------------------------------------
-; PATTERN LOAD REQUEST LIST (duplicate)
-; EHZ Animals
-;---------------------------------------------------------------------------------------
-PlrList_EhzAnimals_Dup: plrlistheader
-	plreq ArtTile_ArtNem_Animal_1, ArtNem_Squirrel
-	plreq ArtTile_ArtNem_Animal_2, ArtNem_Flicky
-PlrList_EhzAnimals_Dup_End
-;---------------------------------------------------------------------------------------
-; PATTERN LOAD REQUEST LIST (duplicate)
-; MCZ Animals
-;---------------------------------------------------------------------------------------
-PlrList_MczAnimals_Dup: plrlistheader
-	plreq ArtTile_ArtNem_Animal_1, ArtNem_Mouse
-	plreq ArtTile_ArtNem_Animal_2, ArtNem_Chicken
-PlrList_MczAnimals_Dup_End
-;---------------------------------------------------------------------------------------
-; PATTERN LOAD REQUEST LIST (duplicate)
-; HTZ/MTZ/WFZ animals
-;---------------------------------------------------------------------------------------
-PlrList_HtzAnimals_Dup:
-PlrList_MtzAnimals_Dup:
-PlrList_WfzAnimals_Dup: plrlistheader
-	plreq ArtTile_ArtNem_Animal_1, ArtNem_Monkey
-	plreq ArtTile_ArtNem_Animal_2, ArtNem_Eagle
-PlrList_HtzAnimals_Dup_End
-PlrList_MtzAnimals_Dup_End
-PlrList_WfzAnimals_Dup_End
-;---------------------------------------------------------------------------------------
-; PATTERN LOAD REQUEST LIST (duplicate)
-; DEZ Animals
-;---------------------------------------------------------------------------------------
-PlrList_DezAnimals_Dup: plrlistheader
-	plreq ArtTile_ArtNem_Animal_1, ArtNem_Pig
-	plreq ArtTile_ArtNem_Animal_2, ArtNem_Chicken
-PlrList_DezAnimals_Dup_End
-;---------------------------------------------------------------------------------------
-; PATTERN LOAD REQUEST LIST (duplicate)
-; HPZ animals
-;---------------------------------------------------------------------------------------
-PlrList_HpzAnimals_Dup: plrlistheader
-	plreq ArtTile_ArtNem_Animal_1, ArtNem_Mouse
-	plreq ArtTile_ArtNem_Animal_2, ArtNem_Seal
-PlrList_HpzAnimals_Dup_End
-;---------------------------------------------------------------------------------------
-; PATTERN LOAD REQUEST LIST (duplicate)
-; OOZ Animals
-;---------------------------------------------------------------------------------------
-PlrList_OozAnimals_Dup: plrlistheader
-	plreq ArtTile_ArtNem_Animal_1, ArtNem_Penguin
-	plreq ArtTile_ArtNem_Animal_2, ArtNem_Seal
-PlrList_OozAnimals_Dup_End
-;---------------------------------------------------------------------------------------
-; PATTERN LOAD REQUEST LIST (duplicate)
-; SCZ Animals
-;---------------------------------------------------------------------------------------
-PlrList_SczAnimals_Dup: plrlistheader
-	plreq ArtTile_ArtNem_Animal_1, ArtNem_Turtle
-	plreq ArtTile_ArtNem_Animal_2, ArtNem_Chicken
-PlrList_SczAnimals_Dup_End
-;---------------------------------------------------------------------------------------
-; PATTERN LOAD REQUEST LIST (duplicate)
-; CNZ Animals
-;---------------------------------------------------------------------------------------
-PlrList_CnzAnimals_Dup: plrlistheader
-	plreq ArtTile_ArtNem_Animal_1, ArtNem_Bear
-	plreq ArtTile_ArtNem_Animal_2, ArtNem_Flicky
-PlrList_CnzAnimals_Dup_End
-;---------------------------------------------------------------------------------------
-; PATTERN LOAD REQUEST LIST (duplicate)
-; CPZ Animals
-;---------------------------------------------------------------------------------------
-PlrList_CpzAnimals_Dup: plrlistheader
-	plreq ArtTile_ArtNem_Animal_1, ArtNem_Rabbit
-	plreq ArtTile_ArtNem_Animal_2, ArtNem_Eagle
-PlrList_CpzAnimals_Dup_End
-;---------------------------------------------------------------------------------------
-; PATTERN LOAD REQUEST LIST (duplicate)
-; ARZ Animals
-;---------------------------------------------------------------------------------------
-PlrList_ArzAnimals_Dup: plrlistheader
-	plreq ArtTile_ArtNem_Animal_1, ArtNem_Penguin
-	plreq ArtTile_ArtNem_Animal_2, ArtNem_Flicky
-PlrList_ArzAnimals_Dup_End
-;---------------------------------------------------------------------------------------
-; PATTERN LOAD REQUEST LIST (duplicate)
-; Special Stage
-;---------------------------------------------------------------------------------------
-PlrList_SpecialStage_Dup: plrlistheader
-	plreq ArtTile_ArtNem_SpecialEmerald, ArtNem_SpecialEmerald
-	plreq ArtTile_ArtNem_SpecialMessages, ArtNem_SpecialMessages
-	plreq ArtTile_ArtNem_SpecialHUD, ArtNem_SpecialHUD
-	plreq ArtTile_ArtNem_SpecialFlatShadow, ArtNem_SpecialFlatShadow
-	plreq ArtTile_ArtNem_SpecialDiagShadow, ArtNem_SpecialDiagShadow
-	plreq ArtTile_ArtNem_SpecialSideShadow, ArtNem_SpecialSideShadow
-	plreq ArtTile_ArtNem_SpecialExplosion, ArtNem_SpecialExplosion
-	plreq ArtTile_ArtNem_SpecialRings, ArtNem_SpecialRings
-	plreq ArtTile_ArtNem_SpecialStart, ArtNem_SpecialStart
-	plreq ArtTile_ArtNem_SpecialPlayerVSPlayer, ArtNem_SpecialPlayerVSPlayer
-	plreq ArtTile_ArtNem_SpecialBack, ArtNem_SpecialBack
-	plreq ArtTile_ArtNem_SpecialStars, ArtNem_SpecialStars
-	plreq ArtTile_ArtNem_SpecialTailsText, ArtNem_SpecialTailsText
-PlrList_SpecialStage_Dup_End
-;---------------------------------------------------------------------------------------
-; PATTERN LOAD REQUEST LIST (duplicate)
-; Special Stage Bombs
-;---------------------------------------------------------------------------------------
-PlrList_SpecStageBombs_Dup: plrlistheader
-	plreq ArtTile_ArtNem_SpecialBomb, ArtNem_SpecialBomb
-PlrList_SpecStageBombs_Dup_End
-;---------------------------------------------------------------------------------------
-; PATTERN LOAD REQUEST LIST (duplicate)
-; WFZ Boss
-;---------------------------------------------------------------------------------------
-PlrList_WfzBoss_Dup: plrlistheader
-	plreq ArtTile_ArtNem_WFZBoss, ArtNem_WFZBoss
-	plreq ArtTile_ArtNem_RobotnikRunning, ArtNem_RobotnikRunning
-	plreq ArtTile_ArtNem_RobotnikUpper, ArtNem_RobotnikUpper
-	plreq ArtTile_ArtNem_RobotnikLower, ArtNem_RobotnikLower
-	plreq ArtTile_ArtNem_FieryExplosion, ArtNem_FieryExplosion
-PlrList_WfzBoss_Dup_End
-;---------------------------------------------------------------------------------------
-; PATTERN LOAD REQUEST LIST (duplicate)
-; Tornado
-;---------------------------------------------------------------------------------------
-PlrList_Tornado_Dup: plrlistheader
-	plreq ArtTile_ArtNem_Tornado, ArtNem_Tornado
-	plreq ArtTile_ArtNem_TornadoThruster, ArtNem_TornadoThruster
-	plreq ArtTile_ArtNem_Clouds, ArtNem_Clouds
-PlrList_Tornado_Dup_End
-;---------------------------------------------------------------------------------------
-; PATTERN LOAD REQUEST LIST (duplicate)
-; Capsule/Egg Prison
-;---------------------------------------------------------------------------------------
-PlrList_Capsule_Dup: plrlistheader
-	plreq ArtTile_ArtNem_Capsule, ArtNem_Capsule
-PlrList_Capsule_Dup_End
-;---------------------------------------------------------------------------------------
-; PATTERN LOAD REQUEST LIST (duplicate)
-; Normal explosion
-;---------------------------------------------------------------------------------------
-PlrList_Explosion_Dup: plrlistheader
-	plreq ArtTile_ArtNem_Explosion, ArtNem_Explosion
-PlrList_Explosion_Dup_End
-;---------------------------------------------------------------------------------------
-; PATTERN LOAD REQUEST LIST (duplicate)
-; Tails end of level results screen
-;---------------------------------------------------------------------------------------
-PlrList_ResultsTails_Dup: plrlistheader
-	plreq ArtTile_ArtNem_TitleCard, ArtNem_TitleCard
-	plreq ArtTile_ArtNem_ResultsText, ArtNem_ResultsText
-	plreq ArtTile_ArtNem_MiniCharacter, ArtNem_MiniTails
-	plreq ArtTile_ArtNem_Perfect, ArtNem_Perfect
-PlrList_ResultsTails_Dup_End
-    endif
-; In an accurate ROM, this junk data ends at $42D50.
-; Though, REV00 has some 00 bytes, for some reason...
-
-
-
 ;---------------------------------------------------------------------------------------
 ; Collision Data
 ;---------------------------------------------------------------------------------------
@@ -90460,9 +90215,6 @@ ColP_WFZSCZ:	BINCLUDE	"collision/WFZ and SCZ primary 16x16 collision index.kos"
 ColS_WFZSCZ:	BINCLUDE	"collision/WFZ and SCZ secondary 16x16 collision index.kos"
 	even
 ColP_Invalid:
-
-
-
 
 ;---------------------------------------------------------------------------------------
 ; Offset index of level layouts
@@ -91056,13 +90808,6 @@ MapEng_EndingTailsPlane:	BINCLUDE	"mappings/misc/Closeup of Tails flying plane i
 	even
 MapEng_EndingSonicPlane:	BINCLUDE	"mappings/misc/Closeup of Sonic flying plane in ending sequence.eni"
 	even
-
-; Strange unused mappings (duplicates of MapEng_EndGameLogo)
-    rept 9
-				BINCLUDE	"mappings/misc/Sonic 2 end of game logo.eni"
-	even
-    endm
-
 ArtNem_EndingPics:		BINCLUDE	"art/nemesis/Movie sequence at end of game.nem"
 	even
 ArtNem_EndingFinalTornado:	BINCLUDE	"art/nemesis/Final image of Tornado with it and Sonic facing screen.nem"
@@ -91307,14 +91052,6 @@ MiscKoz_SpecialObjectLocations:	BINCLUDE	"misc/Special stage object location lis
 	even
 
 ;--------------------------------------------------------------------------------------
-; Filler (free space) (unnecessary; could be replaced with "even")
-;--------------------------------------------------------------------------------------
-	align $100
-
-
-
-
-;--------------------------------------------------------------------------------------
 ; Offset index of ring locations
 ;  The first commented number on each line is an array index; the second is the
 ;  associated zone.
@@ -91407,11 +91144,7 @@ Rings_ARZ_1:	BINCLUDE	"level/rings/ARZ_1.bin"
 Rings_ARZ_2:	BINCLUDE	"level/rings/ARZ_2.bin"
 Rings_SCZ_1:	BINCLUDE	"level/rings/SCZ_1.bin"
 Rings_SCZ_2:	BINCLUDE	"level/rings/SCZ_2.bin"
-
-; --------------------------------------------------------------------------------------
-; Filler (free space) (unnecessary; could be replaced with "even")
-; --------------------------------------------------------------------------------------
-	align $200
+	even
 
 ; --------------------------------------------------------------------------------------
 ; Offset index of object locations
@@ -91508,8 +91241,6 @@ Objects_HPZ_1:	BINCLUDE	"level/objects/HPZ_1.bin"
 	ObjectLayoutBoundary
 Objects_HPZ_2:	BINCLUDE	"level/objects/HPZ_2.bin"
 	ObjectLayoutBoundary
-	; Oddly, there's a gap for another layout here
-	ObjectLayoutBoundary
 Objects_OOZ_1:	BINCLUDE	"level/objects/OOZ_1.bin"
 	ObjectLayoutBoundary
 Objects_OOZ_2:	BINCLUDE	"level/objects/OOZ_2.bin"
@@ -91549,20 +91280,7 @@ Objects_SCZ_2:	BINCLUDE	"level/objects/SCZ_2.bin"
 	ObjectLayoutBoundary
 Objects_Null:
 	ObjectLayoutBoundary
-	; Another strange space for a layout
-	ObjectLayoutBoundary
-	; And another
-	ObjectLayoutBoundary
-	; And another
-	ObjectLayoutBoundary
-
-; --------------------------------------------------------------------------------------
-; Filler (free space) (unnecessary; could be replaced with "even")
-; --------------------------------------------------------------------------------------
-	align $1000
-
-
-
+	even
 
 ; ---------------------------------------------------------------------------
 ; Subroutine to load the sound driver
@@ -91750,25 +91468,6 @@ SndDAC_End
 		fatal "Size_of_DAC_samples = $\{Size_of_DAC_samples}, but you have $\{SndDAC_End-SndDAC_Start} bytes of DAC samples."
 	endif
 
-; ---------------------------------------------------------------------------
-; Music pointers
-; ---------------------------------------------------------------------------
-
-music_ptr macro DATA
-DATA.pointer label *
-	rom_ptr_z80	DATA
-    endm
-
-; loc_F0000:
-MusicPoint1:	startBank
-		music_ptr	Mus_Continue
-
-Mus_Continue:	include	"sound/music/generated/9C - Continue.inc"
-
-	finishBank
-
-	align $20
-
 ; --------------------------------------------------------------------------------------
 ; EHZ/HTZ Assets
 ; --------------------------------------------------------------------------------------
@@ -91833,93 +91532,43 @@ ArtNem_VinePulley:		BINCLUDE	"art/nemesis/Vine that lowers from MCZ.nem"
 ArtNem_MCZGateLog:		BINCLUDE	"art/nemesis/Drawbridge logs from MCZ.nem"
 	even
 
-; ----------------------------------------------------------------------------------
-; Filler (free space)
-; ----------------------------------------------------------------------------------
-	; the PCM data has to line up with the end of the bank.
-	cnop -Size_of_SEGA_sound, $8000
-
-; -------------------------------------------------------------------------------
-; Sega Intro Sound
-; 8-bit unsigned raw audio at 16Khz
-; -------------------------------------------------------------------------------
-; loc_F1E8C:
-Snd_Sega:	include	"sound/PCM/generated/SEGA.inc"
-
-	if Snd_Sega.size > $8000
-		fatal "Sega sound must fit within $8000 bytes, but you have a $\{Snd_Sega.size} byte Sega sound."
-	endif
-	if Snd_Sega.size > Size_of_SEGA_sound
-		fatal "Size_of_SEGA_sound = $\{Size_of_SEGA_sound}, but you have a $\{Snd_Sega.size} byte Sega sound."
-	endif
-
 ; ------------------------------------------------------------------------------
 ; Music pointers
 ; ------------------------------------------------------------------------------
 ; loc_F8000:
-MusicPoint2:	startBank
-		music_ptr	Mus_CNZ_2P
-		music_ptr	Mus_EHZ
-		music_ptr	Mus_MTZ
-		music_ptr	Mus_CNZ
-		music_ptr	Mus_MCZ
-		music_ptr	Mus_MCZ_2P
-		music_ptr	Mus_ARZ
-		music_ptr	Mus_DEZ
-		music_ptr	Mus_SpecStage
-		music_ptr	Mus_Options
-		music_ptr	Mus_Ending
-		music_ptr	Mus_EndBoss
-		music_ptr	Mus_CPZ
-		music_ptr	Mus_Boss
-		music_ptr	Mus_SCZ
-		music_ptr	Mus_OOZ
-		music_ptr	Mus_WFZ
-		music_ptr	Mus_EHZ_2P
-		music_ptr	Mus_2PResult
-		music_ptr	Mus_SuperSonic
-		music_ptr	Mus_HTZ
-		music_ptr	Mus_ExtraLife
-		music_ptr	Mus_Title
-		music_ptr	Mus_EndLevel
-		music_ptr	Mus_GameOver
-		music_ptr	Mus_Invincible
-		music_ptr	Mus_Emerald
-		music_ptr	Mus_HPZ
-		music_ptr	Mus_Drowning
-		music_ptr	Mus_Credits
-
-; loc_F803C:
-Mus_HPZ:	include	"sound/music/generated/90 - HPZ.inc"
-Mus_Drowning:	include	"sound/music/generated/9F - Drowning.inc"
-Mus_Invincible:	include	"sound/music/generated/97 - Invincible.inc"
-Mus_CNZ_2P:	include	"sound/music/generated/88 - CNZ 2P.inc"
-Mus_EHZ:	include	"sound/music/generated/82 - EHZ.inc"
-Mus_MTZ:	include	"sound/music/generated/85 - MTZ.inc"
-Mus_CNZ:	include	"sound/music/generated/89 - CNZ.inc"
-Mus_MCZ:	include	"sound/music/generated/8B - MCZ.inc"
-Mus_MCZ_2P:	include	"sound/music/generated/83 - MCZ 2P.inc"
-Mus_ARZ:	include	"sound/music/generated/87 - ARZ.inc"
-Mus_DEZ:	include	"sound/music/generated/8A - DEZ.inc"
-Mus_SpecStage:	include	"sound/music/generated/92 - Special Stage.inc"
-Mus_Options:	include	"sound/music/generated/91 - Options.inc"
-Mus_Ending:	include	"sound/music/generated/95 - Ending.inc"
-Mus_EndBoss:	include	"sound/music/generated/94 - Final Boss.inc"
-Mus_CPZ:	include	"sound/music/generated/8E - CPZ.inc"
-Mus_Boss:	include	"sound/music/generated/93 - Boss.inc"
-Mus_SCZ:	include	"sound/music/generated/8D - SCZ.inc"
-Mus_OOZ:	include	"sound/music/generated/84 - OOZ.inc"
-Mus_WFZ:	include	"sound/music/generated/8F - WFZ.inc"
-Mus_EHZ_2P:	include	"sound/music/generated/8C - EHZ 2P.inc"
+MusicPoint:	startBank
 Mus_2PResult:	include	"sound/music/generated/81 - 2 Player Menu.inc"
-Mus_SuperSonic:	include	"sound/music/generated/96 - Super Sonic.inc"
+Mus_EHZ:	include	"sound/music/generated/82 - EHZ.inc"
+Mus_MCZ_2P:	include	"sound/music/generated/83 - MCZ 2P.inc"
+Mus_OOZ:	include	"sound/music/generated/84 - OOZ.inc"
+Mus_MTZ:	include	"sound/music/generated/85 - MTZ.inc"
 Mus_HTZ:	include	"sound/music/generated/86 - HTZ.inc"
+Mus_ARZ:	include	"sound/music/generated/87 - ARZ.inc"
+Mus_CNZ_2P:	include	"sound/music/generated/88 - CNZ 2P.inc"
+Mus_CNZ:	include	"sound/music/generated/89 - CNZ.inc"
+Mus_DEZ:	include	"sound/music/generated/8A - DEZ.inc"
+Mus_MCZ:	include	"sound/music/generated/8B - MCZ.inc"
+Mus_EHZ_2P:	include	"sound/music/generated/8C - EHZ 2P.inc"
+Mus_SCZ:	include	"sound/music/generated/8D - SCZ.inc"
+Mus_CPZ:	include	"sound/music/generated/8E - CPZ.inc"
+Mus_WFZ:	include	"sound/music/generated/8F - WFZ.inc"
+Mus_HPZ:	include	"sound/music/generated/90 - HPZ.inc"
+Mus_Options:	include	"sound/music/generated/91 - Options.inc"
+Mus_SpecStage:	include	"sound/music/generated/92 - Special Stage.inc"
+Mus_Boss:	include	"sound/music/generated/93 - Boss.inc"
+Mus_EndBoss:	include	"sound/music/generated/94 - Final Boss.inc"
+Mus_Ending:	include	"sound/music/generated/95 - Ending.inc"
+Mus_SuperSonic:	include	"sound/music/generated/96 - Super Sonic.inc"
+Mus_Invincible:	include	"sound/music/generated/97 - Invincible.inc"
+Mus_ExtraLife:	include	"sound/music/generated/98 - Extra Life.inc"
 Mus_Title:	include	"sound/music/generated/99 - Title Screen.inc"
 Mus_EndLevel:	include	"sound/music/generated/9A - End of Act.inc"
-Mus_ExtraLife:	include	"sound/music/generated/98 - Extra Life.inc"
 Mus_GameOver:	include	"sound/music/generated/9B - Game Over.inc"
+Mus_Continue:	include	"sound/music/generated/9C - Continue.inc"
 Mus_Emerald:	include	"sound/music/generated/9D - Got Emerald.inc"
 Mus_Credits:	include	"sound/music/generated/9E - Credits.inc"
+Mus_Drowning:	include	"sound/music/generated/9F - Drowning.inc"
+	finishBank
 
 ; ------------------------------------------------------------------------------------------
 ; Sound effect pointers
@@ -91935,7 +91584,7 @@ Mus_Credits:	include	"sound/music/generated/9E - Credits.inc"
 ;       a sound can get dropped if a higher-priority sound is already playing.
 ;       see zSFXPriority for the priority allocation itself.
 ; loc_FEE91: SoundPoint:
-SoundIndex:
+SoundIndex:	startBank
 SndPtr_Jump:		rom_ptr_z80	Sound20	; jumping sound
 SndPtr_Checkpoint:	rom_ptr_z80	Sound21	; checkpoint ding-dong sound
 SndPtr_SpikeSwitch:	rom_ptr_z80	Sound22	; spike switch sound
@@ -92105,6 +91754,7 @@ Sound6E:	include "sound/sfx/EE - Mecha Sonic Buzz.asm"
 Sound6F:	include "sound/sfx/EF - Large Laser.asm"
 Sound70:	include "sound/sfx/F0 - Oil Slide.asm"
 
+Snd_Sega:	include	"sound/PCM/generated/SEGA.inc"
 	finishBank
 
 ; end of 'ROM'
