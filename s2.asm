@@ -24997,11 +24997,16 @@ Obj25_Collect:
 	addq.b	#2,routine(a0)
 	move.b	#col_none,collision_flags(a0)
 	move.b	#1,priority(a0)
+	move.b	#3,mapping_frame(a0)
 	bsr.s	CollectRing
 ; loc_11FB0: Obj_25_sub_6:
 Obj25_Sparkle:
-	lea	(Ani_Ring).l,a1
-	bsr.w	AnimateSprite
+	subq.b	#1,anim_frame_duration(a0)
+	bpl.w	DisplaySprite
+	move.b	#5,anim_frame_duration(a0)
+	addq.b	#1,mapping_frame(a0)
+	cmpi.b	#8,mapping_frame(a0)
+	beq.w	DeleteObject
 	bra.w	DisplaySprite
 ; ===========================================================================
 ; loc_11FBE: BranchTo4_DeleteObject
@@ -25250,11 +25255,16 @@ Obj37_Collect:
 	addq.b	#2,routine(a0)
 	move.b	#col_none,collision_flags(a0)
 	move.b	#1,priority(a0)
+	move.b	#3,mapping_frame(a0)
 	bsr.w	CollectRing
 ; loc_121EE: Obj_37_sub_6:
 Obj37_Sparkle:
-	lea	(Ani_Ring).l,a1
-	bsr.w	AnimateSprite
+	subq.b	#1,anim_frame_duration(a0)
+	bpl.w	DisplaySprite
+	move.b	#5,anim_frame_duration(a0)
+	addq.b	#1,mapping_frame(a0)
+	cmpi.b	#8,mapping_frame(a0)
+	beq.w	DeleteObject
 	bra.w	DisplaySprite
 ; ===========================================================================
 ; loc_121FC: BranchTo5_DeleteObject
@@ -25416,23 +25426,17 @@ BigRingFlash_Delete:
 ; end of dead code/data
 
 ; ===========================================================================
-; animation script
-; byte_1237A:
-Ani_Ring:	offsetTable
-		offsetTableEntry.w +	; 0
-+		dc.b   5,  4,  5,  6,  7,$FC
-	even
-; -------------------------------------------------------------------------------
+; ---------------------------------------------------------------------------
 ; sprite mappings
-; -------------------------------------------------------------------------------
+; ---------------------------------------------------------------------------
 Obj25_MapUnc_12382:	include "mappings/sprite/obj37_a.asm"
-; -------------------------------------------------------------------------------
+; ---------------------------------------------------------------------------
 ; Unused sprite mappings
-; -------------------------------------------------------------------------------
+; ---------------------------------------------------------------------------
 Obj37_MapUnc_123E6:	include "mappings/sprite/obj37_b.asm"
-; -------------------------------------------------------------------------------
+; ---------------------------------------------------------------------------
 ; Unused sprite mappings
-; -------------------------------------------------------------------------------
+; ---------------------------------------------------------------------------
 Obj37_MapUnc_124E6:	include "mappings/sprite/obj37_c.asm"
 
 ; ===========================================================================
@@ -25483,10 +25487,15 @@ ObjDC_Main:
 	subq.w	#1,(a1)
 	bsr.w	CollectRing
 	addi_.b	#2,routine(a0)
+	move.b	#3,mapping_frame(a0)
 ; loc_1264E:
 ObjDC_Animate:
-	lea	Ani_Ring(pc),a1
-	bsr.w	AnimateSprite
+	subq.b	#1,anim_frame_duration(a0)
+	bpl.w	DisplaySprite
+	move.b	#5,anim_frame_duration(a0)
+	addq.b	#1,mapping_frame(a0)
+	cmpi.b	#8,mapping_frame(a0)
+	beq.w	DeleteObject
 	bra.w	DisplaySprite
 ; ===========================================================================
 ; BranchTo8_DeleteObject
