@@ -1,4 +1,4 @@
-; >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+f; >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 ; Equates section - Names for variables.
 
 ; ---------------------------------------------------------------------------
@@ -954,7 +954,7 @@ SndID__End =		id(SndPtr__End)			; F1
 
 ; Sound command IDs
 offset :=	zCommandIndex
-ptrsize :=	4
+ptrsize :=	2
 idstart :=	$F8
 
 CmdID__First = idstart

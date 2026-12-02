@@ -6,7 +6,6 @@
 ; ---------------------------------------------------------------------------
 
 FixDriverBugs = fixBugs
-OptimiseDriver = 0
 
 ; ---------------------------------------------------------------------------
 ; NOTES:
@@ -254,7 +253,6 @@ SFX_PSG_TRACK_COUNT = (zSFX_PSGEnd-zSFX_PSGStart)/zTrack.len
 ; the start of zROMWindow points to the start of the given 68k address,
 ; rounded down to the nearest $8000 byte boundary
 bankswitch macro addr68k
-    if OptimiseDriver
 	; Because why use a and e when you can use h and l?
 	ld	hl,zBankRegister+1	; +1 so that 6000h becomes 6001h, which is still a valid bankswitch port
 .cnt	:= 0
@@ -263,17 +261,6 @@ bankswitch macro addr68k
 		db 74h|(((addr68k)&(1<<(15+.cnt)))<>0)
 .cnt		:= .cnt+1
 	endm
-    else
-	xor	a	; a = 0
-	ld	e,1	; e = 1
-	ld	hl,zBankRegister
-.cnt	:= 0
-	rept 9
-		; this is either ld (hl),a or ld (hl),e
-		db 73h|((((addr68k)&(1<<(15+.cnt)))=0)<<2)
-.cnt		:= .cnt+1
-	endm
-    endif
     endm
 
 ; macro to make a certain error message clearer should you happen to get it...
@@ -310,8 +297,8 @@ zmake68kPtr function addr,zROMWindow+(addr&7FFFh)
 
 ; Function to turn a sample rate into a djnz loop counter
 pcmLoopCounterBase function sampleRate,baseCycles, 1+(Z80_Clock/(sampleRate)-(baseCycles)+(13/2))/13
-pcmLoopCounter function sampleRate, pcmLoopCounterBase(sampleRate,152/2) ; 152 is the number of cycles zPlaySegaSound takes to deliver two samples.
-dpcmLoopCounter function sampleRate, pcmLoopCounterBase(sampleRate,295/2) ; 295 is the number of cycles zWriteToDAC takes to deliver two samples.
+pcmLoopCounter function sampleRate, pcmLoopCounterBase(sampleRate,136/2) ; 136 is the number of cycles zPlaySegaSound takes to deliver two samples.
+dpcmLoopCounter function sampleRate, pcmLoopCounterBase(sampleRate,223/2) ; 223 is the number of cycles zWriteToDAC takes to deliver two samples.
 
 ; >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
 ; Z80 'ROM' start:
@@ -323,19 +310,6 @@ dpcmLoopCounter function sampleRate, pcmLoopCounterBase(sampleRate,295/2) ; 295 
 ; zbyte_7:
 zPalModeByte:
 	db	0
-
-; ||||||||||||||| S U B R O U T I N E |||||||||||||||||||||||||||||||||||||||
-    if ~~OptimiseDriver	; This is redundant: the Z80 is slow enough to not need to worry about this
-	align	8
-; zsub_8
-zFMBusyWait:    rsttarget
-	; Performs the annoying task of waiting for the FM to not be busy
-	ld	a,(zYM2612_A0)
-	add	a,a
-	jr	c,zFMBusyWait
-	ret
-; End of function zFMBusyWait
-    endif
 
 ; ||||||||||||||| S U B R O U T I N E |||||||||||||||||||||||||||||||||||||||
 	align	8
@@ -351,16 +325,8 @@ zWriteFMIorII:    rsttarget
 ; zsub_18
 zWriteFMI:    rsttarget
 	; Write reg/data pair to part I; 'a' is register, 'c' is data
-    if ~~OptimiseDriver
-	push	af
-	rst	zFMBusyWait ; 'rst' is like 'call' but only works for 8-byte aligned addresses <= 38h
-	pop	af
-    endif
 	ld	(zYM2612_A0),a
 	push	af
-    if ~~OptimiseDriver
-	rst	zFMBusyWait
-    endif
 	ld	a,c
 	ld	(zYM2612_D0),a
 	pop	af
@@ -372,16 +338,8 @@ zWriteFMI:    rsttarget
 ; zsub_28
 zWriteFMII:    rsttarget
 	; Write reg/data pair to part II; 'a' is register, 'c' is data
-    if ~~OptimiseDriver
-	push	af
-	rst	zFMBusyWait
-	pop	af
-    endif
 	ld	(zYM2612_A1),a
 	push	af
-    if ~~OptimiseDriver
-	rst	zFMBusyWait
-    endif
 	ld	a,c
 	ld	(zYM2612_D1),a
 	pop	af
@@ -492,16 +450,25 @@ zUpdateEverything:
 zUpdateDAC:
 	bankswitch SndDAC_Start		; Bankswitch to the DAC data
 
+	ld	a,2Ah			; DAC port
+	ld	(zYM2612_A0),a		; Set DAC port register
+
 	ld	a,(zCurDAC)		; Get currently playing DAC sound
 	or	a
-	jp	m,.dacqueued		; If one is queued (80h+), go to it!
+	jp	m,zDACQueued		; If one is queued (80h+), go to it!
 	exx				; Otherwise restore registers from mirror regs
 	ld	b,1			; b=1 (initial feed to the DAC "djnz" loops, i.e. UPDATE RIGHT AWAY)
 	pop	af
 	ei				; Enable interrupts
 	ret
 
-.dacqueued:
+; 'jman2050' DAC decode lookup table
+	align 100h
+zDACDecodeTbl:
+	db	   0,    1,   2,   4,   8,  10h,  20h,  40h
+	db	 80h,   -1,  -2,  -4,  -8, -10h, -20h, -40h
+
+zDACQueued:
 	; If you get here, it's time to start a new DAC sound...
 	ld	a,80h
 	ex	af,af'	;'
@@ -625,7 +592,7 @@ zStartDAC:
 	im	1	; set interrupt mode 1
 	call	zClearTrackPlaybackMem
 	ei		; enable interrupts
-	ld	iy,zDACDecodeTbl
+	ld	iyh,zDACDecodeTbl>>8
 	ld	de,0
 	; This controls the update rate for the DAC...
 	; My speculation for the rate at which the DAC updates:
@@ -683,19 +650,14 @@ zWriteToDAC:
 	djnz	$			; 8	; Busy wait for specific amount of time in 'b'
 
 	di				; 4	; disable interrupts (while updating DAC)
-	ld	a,2Ah			; 7	; DAC port
-	ld	(zYM2612_A0),a		; 13	; Set DAC port register
 	ld	a,(hl)			; 7+3	; Get next DAC byte
 	rlca				; 4
 	rlca				; 4
 	rlca				; 4
 	rlca				; 4
 	and	0Fh			; 7	; UPPER 4-bit offset into zDACDecodeTbl
-	ld	(.highnybble+2),a	; 13	; store into the instruction after .highnybble (self-modifying code)
+	ld	iyl,a			; 8	; UNDOC ; use as an index (256 aligned)
 	ex	af,af'			; 4	; shadow register 'a' is the 'd' value for 'jman2050' encoding
-
-; zloc_18B
-.highnybble:
 	add	a,(iy+0)		; 19	; Get byte from zDACDecodeTbl (self-modified to proper index)
 	ld	(zYM2612_D0),a		; 13	; Write this byte to the DAC
 	ex	af,af'			; 4	; back to regular registers
@@ -705,33 +667,21 @@ zWriteToDAC:
 	djnz	$			; 8	; Busy wait for specific amount of time in 'b'
 
 	di				; 4	; disable interrupts (while updating DAC)
-	push	af			; 11
-	pop	af			; 11
-	ld	a,2Ah			; 7	; DAC port
-	ld	(zYM2612_A0),a		; 13	; Set DAC port register
 	ld	b,c			; 4	; reload 'b' with wait value
 	ld	a,(hl)			; 7+3	; Get next DAC byte
 	inc	hl			; 6	; Next byte in DAC stream...
 	dec	de			; 6	; One less byte
 	and	0Fh			; 7	; LOWER 4-bit offset into zDACDecodeTbl
-	ld	(.lownybble+2),a	; 13	; store into the instruction after .lownybble (self-modifying code)
+	ld	iyl,a			; 8	; UNDOC ; use as an index (256 aligned)
 	ex	af,af'			; 4	; shadow register 'a' is the 'd' value for 'jman2050' encoding
-
-; zloc_1A8
-.lownybble:
 	add	a,(iy+0)		; 19	; Get byte from zDACDecodeTbl (self-modified to proper index)
 	ld	(zYM2612_D0),a		; 13	; Write this byte to the DAC
 	ex	af,af'			; 4	; back to regular registers
 	ei				; 4	; enable interrupts (done updating DAC, busy waiting for next update)
 	jp	zWaitLoop		; 10	; Back to the wait loop; if there's more DAC to write, we come back down again!
-					; 295
-	; 295 cycles for two samples. dpcmLoopCounter should use 295 divided by 2.
+					; 223
+	; 255 cycles for two samples. dpcmLoopCounter should use 223 divided by 2.
 ; ---------------------------------------------------------------------------
-; 'jman2050' DAC decode lookup table
-; zbyte_1B3
-zDACDecodeTbl:
-	binclude "sound/DAC/deltas.bin"
-
 	; The following two tables are used for when an SFX terminates
 	; its track to properly restore the music track it temporarily took
 	; over.  Note that an important rule here is that no SFX may use
@@ -877,7 +827,6 @@ zFMSetFreq:
 	jr	z,zFMDoRest		; If this is a rest, jump to zFMDoRest
 	add	a,(ix+zTrack.Transpose)	; Add current channel transpose (coord flag E9)
 	add	a,a			; Offset into Frequency table...
-    if OptimiseDriver
 	ld	d,12*2			; 12 notes per octave
 	ld	c,0			; Clear c (will hold octave bits)
 
@@ -892,25 +841,16 @@ zFMSetFreq:
 	sla	c
 	sla	c
 	sla	c			; Multiply octave value by 8, to get final octave bits
-    endif
 	add	a,zFrequencies&0FFh
 	ld	(.storefreq+2),a		; Store into the instruction after .storefreq (self-modifying code)
-;	ld	d,a
-;	adc	a,(zFrequencies&0FF00h)>>8
-;	sub	d
-;	ld	(.storefreq+3),a		; This is how you could store the high byte of the pointer too (unnecessary if it's in the right range)
 
 ; zloc_292
 .storefreq:
 	ld	de,(zFrequencies)	; Stores frequency into "de"
 	ld	(ix+zTrack.FreqLow),e	; Frequency low byte   -> trackPtr + 0Dh
-    if OptimiseDriver
 	ld	a,d
 	or	c
 	ld	(ix+zTrack.FreqHigh),a	; Frequency high byte  -> trackPtr + 0Eh
-    else
-	ld	(ix+zTrack.FreqHigh),d	; Frequency high byte  -> trackPtr + 0Eh
-    endif
 	ret
 ; ---------------------------------------------------------------------------
 
@@ -1024,21 +964,11 @@ zDoModulation:
 	ld	h,(ix+zTrack.ModulationValHigh)	; Get 16-bit modulation value
 
 	; This is a 16-bit sign extension for 'bc'
-    if OptimiseDriver
 	ld	a,(ix+zTrack.ModulationDelta)	; Get current modulation change per step -> 'a'
 	ld	c,a
 	rla					; Carry contains sign of delta
 	sbc	a,a				; a = 0 or -1 if carry is 0 or 1
 	ld	b,a				; bc = sign extension of delta
-    else
-	ld	b,0
-	ld	c,(ix+zTrack.ModulationDelta)	; Get current modulation change per step -> 'c'
-	bit	7,c
-	jp	z,.nosignextend
-	ld	b,0FFh				; Sign extend if negative
-
-.nosignextend:
-    endif
 	add	hl,bc				; Add to current modulation value
 	ld	(ix+zTrack.ModulationValLow),l
 	ld	(ix+zTrack.ModulationValHigh),h	; Store new 16-bit modulation value
@@ -1090,21 +1020,11 @@ zFMUpdateFreq:
 	bit	2,(ix+zTrack.PlaybackControl)	; Is SFX overriding this track?
 	ret	nz				; If so, quit!
 	; This is a 16-bit sign extension of (ix+19h)
-    if OptimiseDriver
 	ld	a,(ix+zTrack.Detune)		; Get detune value
 	ld	l,a
 	rla					; Carry contains sign of detune
 	sbc	a,a				; a = 0 or -1 if carry is 0 or 1
 	ld	h,a				; hl = sign extension of detune
-    else
-	ld	h,0				; h = 0
-	ld	l,(ix+zTrack.Detune)		; Get detune value
-	bit	7,l				; Did prior value have 80h set?
-	jr	z,.nosignextend			; If not, skip next step
-	ld	h,0FFh				; h = FFh
-
-.nosignextend:
-    endif
 	add	hl,de				; Alter frequency just a tad
 	ld	c,h				; Upper part of frequency as data to FM ('c')
 	ld	a,(ix+zTrack.VoiceControl)	; "voice control" byte -> 'a'
@@ -1211,21 +1131,11 @@ zPSGUpdateFreq:
 	and	6
 	ret	nz				; If either bit 1 ("track in rest") and 2 ("SFX overriding this track"), quit!
 	; This is a 16-bit sign extension of (ix+19h) -> 'hl'
-    if OptimiseDriver
 	ld	a,(ix+zTrack.Detune)	; Get detune value
 	ld	l,a
 	rla				; Carry contains sign of detune
 	sbc	a,a			; a = 0 or -1 if carry is 0 or 1
 	ld	h,a			; hl = sign extension of detune
-    else
-	ld	h,0
-	ld	l,(ix+zTrack.Detune)	; hl = detune value (coord flag E9)
-	bit	7,l			; Did prior value have 80h set?
-	jr	z,.nosignextend		; If not, skip next step
-	ld	h,0FFh			; sign extend negative value
-
-.nosignextend:
-    endif
 	add	hl,de			; Alter frequency just a tad
 	; This picks out the reg to write to the PSG
 	ld	a,(ix+zTrack.VoiceControl)	; Get "voice control" byte...
@@ -1390,23 +1300,10 @@ zMakeFMFrequenciesOctave macro octave
 	endm
 
 ; lookup table of FM note frequencies for instruments and sound effects
-    if OptimiseDriver
 	ensure1byteoffset 18h
-    else
-	ensure1byteoffset 0C0h
-    endif
 ; zbyte_534
 zFrequencies:
 	zMakeFMFrequenciesOctave 0
-    if ~~OptimiseDriver	; We will calculate these, instead, which will save space
-	zMakeFMFrequenciesOctave 1
-	zMakeFMFrequenciesOctave 2
-	zMakeFMFrequenciesOctave 3
-	zMakeFMFrequenciesOctave 4
-	zMakeFMFrequenciesOctave 5
-	zMakeFMFrequenciesOctave 6
-	zMakeFMFrequenciesOctave 7
-    endif
 
 ; zloc_5F4
 zPSGSilenceAll:
@@ -1430,14 +1327,8 @@ zPauseMusic:
 	jp	zPSGSilenceAll
 
 .unpause:
-    if OptimiseDriver
 	xor	a			; a = 0
 	ld	(zAbsVar.StopMusic),a	; Clear pause/unpause flag
-    else
-	push	ix			; Save ix (nothing uses this, beyond this point...)
-	ld	(ix+zVar.StopMusic),0	; Clear pause/unpause flag
-	xor	a			; a = 0
-    endif
 	ld	(zPaused),a		; Clear paused flag
 	ld	ix,zSongDACFMStart	; ix = pointer to track RAM
 	ld	b,MUSIC_DAC_FM_TRACK_COUNT	; 1 DAC + 6 FM
@@ -1449,17 +1340,7 @@ zPauseMusic:
 	ld	(zDoSFXFlag),a		; Set flag to say we are updating SFX
 	ld	ix,zSFX_FMStart		; ix = pointer to SFX track RAM
 	ld	b,SFX_FM_TRACK_COUNT	; 3 FM
-    if OptimiseDriver
 	; Fall-through to zResumeTrack...
-    else
-	call	zResumeTrack
-	; None of this is necessary...
-	xor	a			; a = 0
-	ld	(zDoSFXFlag),a		; Clear SFX updating flag
-	call	zBankSwitchToMusic	; Back to music (Pointless: music isn't updated until the next frame)
-	pop	ix			; Restore ix (nothing uses this, beyond this point...)
-	ret
-    endif
 ; End of function zPauseMusic
 
 
@@ -1470,14 +1351,6 @@ zResumeTrack:
 	jr	z,.nexttrack			; If not, jump
 	bit	2,(ix+zTrack.PlaybackControl)	; Is SFX overriding track?
 	jr	nz,.nexttrack			; If yes, jump
-    if ~~OptimiseDriver
-	; cfSetVoiceCont already does this
-	ld	c,(ix+zTrack.AMSFMSPan)		; AMS/FMS/panning flags
-	ld	a,(ix+zTrack.VoiceControl)	; Get voice control bits...
-	and	3				; ... the FM portion of them
-	add	a,0B4h				; Command to select AMS/FMS/panning register
-	rst	zWriteFMIorII
-    endif
 	push	bc				; Save bc
 	ld	c,(ix+zTrack.VoiceIndex)	; Current track FM instrument
 	call	cfSetVoiceCont
@@ -1498,12 +1371,7 @@ zCycleQueue:
 	cp	80h				; Is queue slot equal to 80h?
 	ret	nz				; If not, return
 	ld	hl,zAbsVar.Queue0		; Get address of next sound
-    if OptimiseDriver
 	ld	c,(ix+zVar.SFXPriorityVal)	; Get current SFX priority
-    else
-	ld	a,(zAbsVar.SFXPriorityVal)	; Get current SFX priority
-	ld	c,a				; a -> c
-    endif
 	ld	b,3				; 3, for Queue0, Queue1, and Queue2
 
 zInputLoop:
@@ -1540,12 +1408,7 @@ zQueueNext:
 	ret
 ; ---------------------------------------------------------------------------
 zQueueItem:
-    if OptimiseDriver
 	ld	(ix+zVar.QueueToPlay),e	; Put it as the next item to play
-    else
-	ld	a,e			; restore a to be the last queue item read
-	ld	(zAbsVar.QueueToPlay),a	; Put it as the next item to play
-    endif
 	ret
 ; End of function zCycleQueue
 
@@ -1575,28 +1438,23 @@ zPlaySoundByIndex:
 	ret	nc				; if yes, return (those get handled elsewhere)
 	; Otherwise, this is a special command to the music engine...
 	sub	CmdID__First			; convert index 78-7D to a lookup into the following jump table
-	add	a,a
-	add	a,a
-	ld	(.commandjump+1),a			; store into the following instruction (self-modifying code)
+	add	a,a				; multiply by 2
+	add	a,zCommandIndex&0FFh		; get offset into appropriate sound command...
+	ld	(.commandjump+1),a		; store into the following instruction (self-modifying code)
 
 ; zloc_6D5
 .commandjump:
-	jr	$
+	ld	hl,(zCommandIndex)		; this loads the address of the corresponding sound command
+	jp	(hl)
 ; ---------------------------------------------------------------------------
 zCommandIndex:
 
-CmdPtr_StopSFX:		jp	zStopSoundEffects ; sound test index 78
-			db	0
-CmdPtr_FadeOut:		jp	zFadeOutMusic ; 79
-			db	0
-CmdPtr_SegaSound:	jp	zPlaySegaSound ; 7A
-			db	0
-CmdPtr_SpeedUp:		jp	zSpeedUpMusic ; 7B
-			db	0
-CmdPtr_SlowDown:	jp	zSlowDownMusic ; 7C
-			db	0
-CmdPtr_Stop:		jp	zStopSoundAndMusic ; 7D
-			db	0
+CmdPtr_StopSFX:		dw	zStopSoundEffects ; sound test index 78
+CmdPtr_FadeOut:		dw	zFadeOutMusic ; 79
+CmdPtr_SegaSound:	dw	zPlaySegaSound ; 7A
+CmdPtr_SpeedUp:		dw	zSpeedUpMusic ; 7B
+CmdPtr_SlowDown:	dw	zSlowDownMusic ; 7C
+CmdPtr_Stop:		dw	zStopSoundAndMusic ; 7D
 CmdPtr__End:
 ; ---------------------------------------------------------------------------
 ; zloc_6EF
@@ -1628,37 +1486,29 @@ zPlaySegaSound:
 	ld	a,(hl)				; 7+3	; Get next PCM byte
 	ld	(zYM2612_D0),a			; 13	; Send to DAC
 	inc	hl				; 6	; Advance pointer
-	nop					; 4
 	ld	b,.loop_counter			; 7	; Sega PCM pitch
 	djnz	$				; 8	; Delay loop
 
-	nop					; 4
 	ld	a,(zAbsVar.QueueToPlay)		; 13	; Get next item to play
 	cp	c				; 4	; Is it 80h?
 	jr	nz,.stop			; 7	; If not, stop Sega PCM
+
 	ld	a,(hl)				; 7+3	; Get next PCM byte
 	ld	(zYM2612_D0),a			; 13	; Send to DAC
 	inc	hl				; 6	; Advance pointer
-	nop					; 4
 	ld	b,.loop_counter			; 7	; Sega PCM pitch
 	djnz	$				; 8	; Delay loop
 
-	nop					; 4
 	dec	de				; 6	; 2 less bytes to play
 	ld	a,d				; 4	; a = d
 	or	e				; 4	; Is de zero?
 	jp	nz,.loop			; 10	; If not, loop
-						; 152
-	; Two samples per 152 cycles, meaning that pcmLoopCounter should used 152 divided by 2.
+						; 136
+	; Two samples per 136 cycles, meaning that pcmLoopCounter should used 136 divided by 2.
 
 .stop:
 	call	zBankSwitchToMusic
-    if OptimiseDriver
 	ld	c,(ix+zVar.DACEnabled)
-    else
-	ld	a,(zAbsVar.DACEnabled)	; DAC status
-	ld	c,a			; c = DAC status
-    endif
 	ld	a,2Bh			; DAC enable/disable register
 	rst	zWriteFMI
 	ret
@@ -1729,10 +1579,6 @@ zPlayMusic:
 	xor	a
 	ld	(zAbsVar.1upPlaying),a		; clear 1-up is playing flag (it isn't)
 	ld	(zAbsVar.FadeInCounter),a	; clear fade-in frame count
-    if ~~OptimiseDriver
-	; zInitMusicPlayback already does this.
-	ld	(zAbsVar.FadeOutCounter),a	; clear fade-out frame count
-    endif
 
 ; zloc_78E
 zBGMLoad:
@@ -1790,9 +1636,6 @@ zBGMLoad:
 	push	hl
 	push	de
 	push	bc
-    if ~~OptimiseDriver
-	exx
-    endif
 	call	zSaxmanDec
 	exx
 	pop	bc
@@ -1866,15 +1709,8 @@ zBGMLoad:
 	adc	a,iyu
 	sub	e
 	ld	d,a			; de = iy + 3 ('de' is pointing to track offset address)
-    if OptimiseDriver
 	ld	bc,4
 	ldir				; while (bc-- > 0) *de++ = *hl++; (copy track address, default key offset, default volume)
-    else
-	ldi				; *de++ = *hl++ (copy track address low byte from header to track's copy of this value)
-	ldi				; *de++ = *hl++ (copy track address high byte from header to track's copy of this value)
-	ldi				; *de++ = *hl++ (default key offset, typically 0, can be set later by coord flag E9)
-	ldi				; *de++ = *hl++ (track default volume)
-    endif
 	ld	de,zTrack.len		; size of all tracks -> 'de'
 	add	iy,de			; offset to next track!
 	pop	bc			; restore 'bc' (number of channels and tempo divider)
@@ -1890,19 +1726,10 @@ zBGMLoad:
 	cp	7			; Does it equal 7?  (6 FM channels)
 	jr	nz,.silencefm6		; If not, skip this next part
 	xor	a			; Clear 'a'
-    if ~~OptimiseDriver
-	ld	c,a			; c = 0
-    endif
 	jr	.writesilence		; jump to .writesilence
 
 .silencefm6:
 	; Silence FM Channel 6 specifically if it's not in use
-    if ~~OptimiseDriver
-	; A later call to zFMNoteOff does this, already
-	ld	a,28h			; Key on/off FM register
-	ld	c,6			; FM channel 6
-	rst	zWriteFMI		; All operators off
-    endif
     if ~~FixDriverBugs
 	; The added zFMSilenceChannel does this, already
 	ld	a,42h			; Starting at FM Channel 6 Operator 1 Total Level register
@@ -1923,15 +1750,10 @@ zBGMLoad:
 	ld	c,0C0h			; default Panning / AMS / FMS settings (only stereo L/R enabled)
 	rst	zWriteFMII		; Set it!
 	ld	a,80h			; FM Channel 6 is NOT in use (will enable DAC)
-    if ~~OptimiseDriver
-	ld	c,a			; Set this as value to be used in FM register write coming up...
-    endif
 
 ; zloc_87E
 .writesilence:
-    if OptimiseDriver
 	ld	c,a
-    endif
 	ld	(zAbsVar.DACEnabled),a	; Note whether FM Channel 6 is in use (enables DAC if not)
 	ld	a,2Bh			; Set DAC Enable appropriately
 	rst	zWriteFMI		; Set it!
@@ -1979,15 +1801,8 @@ zInitBGMPSG:
 	adc	a,iyu
 	sub	e
 	ld	d,a				; de = iy + 3 ('de' is pointing to track offset address)
-    if OptimiseDriver
 	ld	bc,4
 	ldir					; while (bc-- > 0) *de++ = *hl++; (copy track address, default key offset, default volume)
-    else
-	ldi					; *de++ = *hl++ (copy track address low byte from header to track's copy of this value)
-	ldi					; *de++ = *hl++ (copy track address high byte from header to track's copy of this value)
-	ldi					; *de++ = *hl++ (default key offset, typically 0, can be set later by coord flag E9)
-	ldi					; *de++ = *hl++ (track default volume)
-    endif
 	inc	hl				; Get default PSG tone
 	ld	a,(hl)				; -> 'a'
 	inc	hl				; This byte is usually the same as the prior, unused
@@ -2136,9 +1951,6 @@ zPlaySound_CheckRing:
 ; ---------------------------------------------------------------------------
 ; zloc_942:
 zPlaySound_CheckGloop:
-    if ~~OptimiseDriver
-	ld	a,c
-    endif
 	cp	SndID_Gloop			; Is this the bloop/gloop noise?
 	jr	nz,zPlaySound_CheckSpindash	; if not, jump
 	ld	a,(zGloopFlag)
@@ -2150,9 +1962,6 @@ zPlaySound_CheckGloop:
 ; ---------------------------------------------------------------------------
 ; zloc_953:
 zPlaySound_CheckSpindash:
-    if ~~OptimiseDriver
-	ld	a,c
-    endif
 	cp	SndID_SpindashRev	; is this the spindash rev sound playing?
 	jr	nz,zPlaySound		; if not, jump
 
@@ -2285,14 +2094,8 @@ zPlaySound:
 	adc	a,d
 	sub	e
 	ld	d,a	; de += 1 (skip timing divisor; already set)
-    if OptimiseDriver
 	ld	bc,3
 	ldir		; while (bc-- > 0) *de++ = *hl++; (copy track address, default key offset)
-    else
-	ldi		; *de++ = *hl++ (track position low byte)
-	ldi		; *de++ = *hl++ (track position high byte)
-	ldi		; *de++ = *hl++ (key offset)
-    endif
 
 	; If spindash active, the following block updates its frequency specially:
 	ld	a,(zSpindashActiveFlag)
@@ -2421,15 +2224,8 @@ zStopSoundEffects:
 ; ---------------------------------------------------------------------------
 ; zloc_ABF
 zFadeOutMusic:
-    if OptimiseDriver
 	ld	(ix+zVar.FadeOutDelay),3	; Set delay ticker to 3
 	ld	(ix+zVar.FadeOutCounter),28h	; Set total frames to decrease volume over
-    else
-	ld	a,3
-	ld	(zAbsVar.FadeOutDelay),a	; Set delay ticker to 3
-	ld	a,28h
-	ld	(zAbsVar.FadeOutCounter),a	; Set total frames to decrease volume over
-    endif
 	xor	a
 	ld	(zSongDAC.PlaybackControl),a	; Stop DAC track (can't fade it)
 	ld	(zAbsVar.SpeedUpFlag),a		; No speed shoe tempo?
@@ -2621,12 +2417,7 @@ zInitMusicPlayback:
 	pop	bc
 	ld	(ix+zVar.SFXPriorityVal),b
 	ld	(ix+zVar.1upPlaying),c		; 1-up playing flag
-    if OptimiseDriver
 	ld	(ix+zVar.QueueToPlay),80h
-    else
-	ld	a,80h
-	ld	(zAbsVar.QueueToPlay),a
-    endif
 
     if FixDriverBugs
 	; If a music file's header doesn't define each and every channel, they
@@ -2654,7 +2445,6 @@ zInitMusicPlayback:
     endif
 ; End of function zInitMusicPlayback
 
-    if OptimiseDriver
 ; ---------------------------------------------------------------------------
 ; zloc_BBE
 ; increases the tempo of the music
@@ -2679,44 +2469,6 @@ zSlowDownMusic:
 	ld	(ix+zVar.CurrentTempo),c	; Store new tempo value
 	ld	(ix+zVar.SpeedUpFlag),b
 	ret
-    else
-; ---------------------------------------------------------------------------
-; zloc_BBE
-; increases the tempo of the music
-zSpeedUpMusic:
-	ld	b,80h
-	ld	a,(zAbsVar.1upPlaying)
-	or	a
-	ld	a,(zAbsVar.TempoTurbo)
-	jr	z,zSetTempo
-	jr	zSetTempo_1up
-
-; ===========================================================================
-; zloc_BCB
-; returns the music tempo to normal
-zSlowDownMusic:
-	ld	b,0
-	ld	a,(zAbsVar.1upPlaying)
-	or	a
-	ld	a,(zAbsVar.TempoMod)
-	jr	z,zSetTempo
-	jr	zSetTempo_1up
-
-; ===========================================================================
-; helper routines for changing the tempo
-zSetTempo:
-	ld	(zAbsVar.CurrentTempo),a	; Store new tempo value
-	ld	a,b
-	ld	(zAbsVar.SpeedUpFlag),a
-	ret
-; ---------------------------------------------------------------------------
-; zloc_BE0
-zSetTempo_1up:
-	ld	(zSaveVar.CurrentTempo),a	; Store new tempo value
-	ld	a,b
-	ld	(zSaveVar.SpeedUpFlag),a
-	ret
-    endif
 
 ; ||||||||||||||| S U B R O U T I N E |||||||||||||||||||||||||||||||||||||||
 
@@ -2848,157 +2600,51 @@ zSwitchToBank2:
 ; End of function zBankSwitchToMusic
 
 ; ---------------------------------------------------------------------------
-
+; This is the lookup for Coordination flag routines
 ; zloc_C89
 zCoordFlag:
 	sub	0E0h
-    if OptimiseDriver
-	ld	c,a	; Multiply by 3; this lets us remove padding that was
-	add	a,a	; left over from Sonic 1's sound driver, which used
-	add	a,c	; 4 byte-long instructions for each entry
-    else
-	add	a,a	; Multiply by 4, skipping past padding
-	add	a,a
-    endif
-	ld	(coordflagLookup+1),a	; store into the instruction after coordflagLookup (self-modifying code)
+	add	a,a				; multiply by 2
+	add	a,coordflagLookup&0FFh		; get offset into appropriate coordination flag...
+	ld	(.writeme+2),a			; store into the following instruction (self-modifying code)
+
+.writeme:
+	ld	bc,(coordflagLookup)		; this loads the address of the corresponding coordination flag
+	ld	(.writeme2+1),bc		; store into the following instruction (self-modifying code)
 	ld	a,(hl)
 	inc	hl
 
-; This is the lookup for Coordination flag routines
-
+.writeme2:
+	jp	$
+; ---------------------------------------------------------------------------
 ; zloc_C92
 coordflagLookup:
-	jr	$
-; ---------------------------------------------------------------------------
-	jp	cfPanningAMSFMS		; E0
-    if ~~OptimiseDriver
-	db	0
-    endif
-; ---------------------------------------------------------------------------
-	jp	cfDetune		; E1
-    if ~~OptimiseDriver
-	db	0
-    endif
-; ---------------------------------------------------------------------------
-	jp	cfSetCommunication	; E2
-    if ~~OptimiseDriver
-	db	0
-    endif
-; ---------------------------------------------------------------------------
-	jp	cfJumpReturn		; E3
-    if ~~OptimiseDriver
-	db	0
-    endif
-; ---------------------------------------------------------------------------
-	jp	cfFadeInToPrevious	; E4
-    if ~~OptimiseDriver
-	db	0
-    endif
-; ---------------------------------------------------------------------------
-	jp	cfSetTempoDivider	; E5
-    if ~~OptimiseDriver
-	db	0
-    endif
-; ---------------------------------------------------------------------------
-	jp	cfChangeFMVolume	; E6
-    if ~~OptimiseDriver
-	db	0
-    endif
-; ---------------------------------------------------------------------------
-	jp	cfPreventAttack		; E7
-    if ~~OptimiseDriver
-	db	0
-    endif
-; ---------------------------------------------------------------------------
-	jp	cfNoteFill		; E8
-    if ~~OptimiseDriver
-	db	0
-    endif
-; ---------------------------------------------------------------------------
-	jp	cfChangeTransposition	; E9
-    if ~~OptimiseDriver
-	db	0
-    endif
-; ---------------------------------------------------------------------------
-	jp	cfSetTempo		; EA
-    if ~~OptimiseDriver
-	db	0
-    endif
-; ---------------------------------------------------------------------------
-	jp	cfSetTempoMod		; EB
-    if ~~OptimiseDriver
-	db	0
-    endif
-; ---------------------------------------------------------------------------
-	jp	cfChangePSGVolume	; EC
-    if ~~OptimiseDriver
-	db	0
-    endif
-; ---------------------------------------------------------------------------
-	jp	cfClearPush		; ED
-    if ~~OptimiseDriver
-	db	0
-    endif
-; ---------------------------------------------------------------------------
-	jp	cfStopSpecialFM4	; EE
-    if ~~OptimiseDriver
-	db	0
-    endif
-; ---------------------------------------------------------------------------
-	jp	cfSetVoice		; EF
-    if ~~OptimiseDriver
-	db	0
-    endif
-; ---------------------------------------------------------------------------
-	jp	cfModulation		; F0
-    if ~~OptimiseDriver
-	db	0
-    endif
-; ---------------------------------------------------------------------------
-	jp	cfEnableModulation	; F1
-    if ~~OptimiseDriver
-	db	0
-    endif
-; ---------------------------------------------------------------------------
-	jp	cfStopTrack		; F2
-    if ~~OptimiseDriver
-	db	0
-    endif
-; ---------------------------------------------------------------------------
-	jp	cfSetPSGNoise		; F3
-    if ~~OptimiseDriver
-	db	0
-    endif
-; ---------------------------------------------------------------------------
-	jp	cfDisableModulation	; F4
-    if ~~OptimiseDriver
-	db	0
-    endif
-; ---------------------------------------------------------------------------
-	jp	cfSetPSGTone		; F5
-    if ~~OptimiseDriver
-	db	0
-    endif
-; ---------------------------------------------------------------------------
-	jp	cfJumpTo		; F6
-    if ~~OptimiseDriver
-	db	0
-    endif
-; ---------------------------------------------------------------------------
-	jp	cfRepeatAtPos		; F7
-    if ~~OptimiseDriver
-	db	0
-    endif
-; ---------------------------------------------------------------------------
-	jp	cfJumpToGosub		; F8
-    if ~~OptimiseDriver
-	db	0
-    endif
-; ---------------------------------------------------------------------------
-	jp	cfOpF9			; F9
-    if ~~OptimiseDriver
-	db	0
-    endif
+	dw	cfPanningAMSFMS		; E0
+	dw	cfDetune		; E1
+	dw	cfSetCommunication	; E2
+	dw	cfJumpReturn		; E3
+	dw	cfFadeInToPrevious	; E4
+	dw	cfSetTempoDivider	; E5
+	dw	cfChangeFMVolume	; E6
+	dw	cfPreventAttack		; E7
+	dw	cfNoteFill		; E8
+	dw	cfChangeTransposition	; E9
+	dw	cfSetTempo		; EA
+	dw	cfSetTempoMod		; EB
+	dw	cfChangePSGVolume	; EC
+	dw	cfClearPush		; ED
+	dw	cfStopSpecialFM4	; EE
+	dw	cfSetVoice		; EF
+	dw	cfModulation		; F0
+	dw	cfEnableModulation	; F1
+	dw	cfStopTrack		; F2
+	dw	cfSetPSGNoise		; F3
+	dw	cfDisableModulation	; F4
+	dw	cfSetPSGTone		; F5
+	dw	cfJumpTo		; F6
+	dw	cfRepeatAtPos		; F7
+	dw	cfJumpToGosub		; F8
+	dw	cfOpF9			; F9
 ; ---------------------------------------------------------------------------
 
 ; (via Saxman's doc): panning, AMS, FMS
@@ -3108,11 +2754,6 @@ cfFadeInToPrevious:
 	ld	a,(ix+zTrack.Volume)		; Get channel volume
 	add	a,c				; Apply current fade value
 	ld	(ix+zTrack.Volume),a		; Store it back
-    if ~~OptimiseDriver
-	; This bit is always cleared (see zPlayMusic)
-	bit	2,(ix+zTrack.PlaybackControl)	; Is track being overridden by SFX?
-	jr	nz,.nextfm			; If so, skip next part
-    endif
 	push	bc
 	ld	a,(ix+zTrack.VoiceIndex)	; Get voice
 	call	zSetVoiceMusic			; Update voice (and set volume)
@@ -3252,10 +2893,8 @@ cfChangePSGVolume:
 ; This broken code is all that's left of it.
 ; zlocret_E00 cfUnused cfUnused1
 cfClearPush:
-    if (~~OptimiseDriver)&&(~~FixDriverBugs)
-	; Dangerous!  It doesn't put back the byte read, meaning one gets skipped!
+	dec	hl	; Put back byte; does nothing
 	ret
-    endif
 ; ---------------------------------------------------------------------------
 
 ; Unused command EEh
@@ -3307,7 +2946,6 @@ zSetVoice:
 	; 'a' is the voice index to set
 	; 'hl' is set to the address of the voice table pointer (can be substituted, probably mainly for SFX)
 
-    if OptimiseDriver
 	or	a
 	jr	z,.havevoiceptr
 	ld	de,25
@@ -3319,27 +2957,6 @@ zSetVoice:
 	djnz	.voicemultiply
 
 .havevoiceptr:
-    else
-	push	hl	; push 'hl' for the end of the following block...
-
-	; The following is a crazy block designed to 'multiply' our target voice value by 25...
-	; Where a single voice is 25 bytes long
-	ld	c,a	; a -> c
-	ld	b,0	; b = 0 (so only low byte of 'bc' is set, basically voice to set)
-	add	a,a	; a *= 2 (indexing something...)
-	ld	l,a	; low byte of 'hl' set to 'a'
-	ld	h,b	; high byte = 0
-	add	hl,hl	; hl *= 2
-	add	hl,hl	; hl *= 2 (total hl * 4!!)
-	ld	e,l
-	ld	d,h	; de = hl
-	add	hl,hl	; hl *= 2
-	add	hl,de	; hl += de
-	add	hl,bc	; hl += bc (waaah!)
-	pop	de	; old 'hl' value -> 'de'
-	add	hl,de	; hl += de (Adds address from the very beginning)
-	; End crazy multiply-by-25 block
-    endif
 
 	; Sets up a value for future total level setting...
 	ld	a,(hl)				; Get feedback/algorithm -> a
@@ -3481,14 +3098,8 @@ zSetModulation:
 	sub	e			; subtract 'e'
 	ld	d,a			; Basically, 'd' is now the appropriate upper byte of the address, completing de = (ix + 19)
 					; Copying next three bytes
-    if OptimiseDriver
 	ld	bc,3
 	ldir				; while (bc-- > 0) *de++ = *hl++; (wait, modulation speed, modulation change)
-    else
-	ldi				; *(de)++ = *(hl)++		(Wait for ww period of time before modulation starts)
-	ldi				; *(de)++ = *(hl)++		(Modulation Speed)
-	ldi				; *(de)++ = *(hl)++		(Modulation change per Mod. Step)
-    endif
 	ld	a,(hl)				; Get Number of steps in modulation
 	inc	hl				; Next byte...
 	srl	a				; divide number of steps by 2
@@ -3929,16 +3540,10 @@ sample_rate_scale := sampleRateScale
 
 ; zsub_1271
 zSaxmanDec:
-    if OptimiseDriver
 	xor	a
 	ld	b,a
 	ld	d,a
 	ld	e,a
-    else
-	exx
-	ld	bc,0
-	ld	de,0
-    endif
 	exx
 	ld	de,zMusicData
 	ld	c,(hl)
@@ -3946,15 +3551,11 @@ zSaxmanDec:
 	ld	b,(hl)			; bc = (hl) i.e. "size of song"
 	inc	hl
 	ld	(zGetNextByte+1),hl	; modify inst. @ zGetNextByte -- set to beginning of decompression stream
-    if ~~OptimiseDriver
-	inc	bc
-    endif
 	ld	(zDecEndOrGetByte+1),bc	; modify inst. @ zDecEndOrGetByte -- set to length of song, +1
 
 ; zloc_1288
 zSaxmanReadLoop:
 	exx				; shadow reg set
-    if OptimiseDriver
 	srl	b			; b >> 1 (just a mask that lets us know when we need to reload)
 	jr	c,.skip_fetching_descriptor	; if next bit of 'b' is set, we still have bits left in 'c', so continue
 	; If you get here, we're out of bits in 'c'!
@@ -3966,21 +3567,7 @@ zSaxmanReadLoop:
 	srl	c			; test next bit of 'c'
 	exx				; normal reg set
 	jr	nc,.is_dictionary_reference	; if bit not set, it's a compression bit; jump accordingly
-    else
-	srl	c			; c >> 1 (active control byte)
-	srl	b			; b >> 1 (just a mask that lets us know when we need to reload)
-	bit	0,b			; test next bit of 'b'
-	jr	nz,.skip_fetching_descriptor	; if it's set, we still have bits left in 'c', so continue
-	; If you get here, we're out of bits in 'c'!
-	call	zDecEndOrGetByte	; get next byte -> 'a'
-	ld	c,a			; a -> 'c'
-	ld	b,0FFh			; b = FFh (8 new bits in 'c')
 
-.skip_fetching_descriptor:
-	bit	0,c			; test next bit of 'c'
-	exx				; normal reg set
-	jr	z,.is_dictionary_reference	; if bit not set, it's a compression bit; jump accordingly
-    endif
 	; If you get here, there's a non-compressed byte
 	call	zDecEndOrGetByte	; get next byte -> 'a'
 	ld	(de),a			; store it directly to the target memory address
@@ -4054,19 +3641,11 @@ zSaxmanReadLoop:
 ; zsub_12E8
 zDecEndOrGetByte:
 	ld	hl,0			; Self-modified code: starts at full length of song +1, waits until it gets to 1...
-    if OptimiseDriver
 	ld	a,h
 	or	l
 	jr	z,zDecEnd		; If 'h' and 'l' both equal zero, we quit!!
-    endif
 	dec	hl			; ...where this will be zero
 	ld	(zDecEndOrGetByte+1),hl	; Self-modified code: update the count in case it's not zero
-    if ~~OptimiseDriver
-	ld	a,h
-	or	l
-	jr	z,zDecEnd		; If 'h' and 'l' both equal zero, we quit!!
-    endif
-
 ; zloc_12F3
 zGetNextByte:
 	ld	hl,0			; Self-modified code: get address of next compressed byte
