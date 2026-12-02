@@ -249,20 +249,6 @@ SFX_PSG_TRACK_COUNT = (zSFX_PSGEnd-zSFX_PSGStart)/zTrack.len
     CPU Z80UNDOC
     listing purecode
 
-; Macro to perform a bank switch... after using this,
-; the start of zROMWindow points to the start of the given 68k address,
-; rounded down to the nearest $8000 byte boundary
-bankswitch macro addr68k
-	; Because why use a and e when you can use h and l?
-	ld	hl,zBankRegister+1	; +1 so that 6000h becomes 6001h, which is still a valid bankswitch port
-.cnt	:= 0
-	rept 9
-		; this is either ld (hl),h or ld (hl),l
-		db 74h|(((addr68k)&(1<<(15+.cnt)))<>0)
-.cnt		:= .cnt+1
-	endm
-    endm
-
 ; macro to make a certain error message clearer should you happen to get it...
 rsttarget macro {INTLABEL}
 	if ($&7)||($>38h)
@@ -318,6 +304,13 @@ zPalModeByte:
 
 ; ||||||||||||||| S U B R O U T I N E |||||||||||||||||||||||||||||||||||||||
 	align	8
+zBankSwitchToMusic:	rsttarget
+	ld	a,(zAbsVar.MusicBankNumber)
+	jp	zBankSwitch
+; End of function zBankSwitchToMusic
+
+; ||||||||||||||| S U B R O U T I N E |||||||||||||||||||||||||||||||||||||||
+	align	8
 ; zsub_10
 zWriteFMIorII:    rsttarget
 	bit	2,(ix+zTrack.VoiceControl)
@@ -359,7 +352,7 @@ zVInt:    rsttarget
 
 	push	af			; Save 'af'
 	exx				; Effectively backs up 'bc', 'de', and 'hl'
-	call	zBankSwitchToMusic	; Bank switch to the music
+	rst	zBankSwitchToMusic	; Bank switch to the music
 	xor	a			; Clear 'a'
 	ld	(zDoSFXFlag),a		; Not updating SFX (updating music)
 	ld	ix,zAbsVar		; ix points to zComRange
@@ -415,7 +408,7 @@ zUpdateEverything:
 	call	zUpdateMusic
 
 	; Now all of the SFX tracks are updated in a similar manner to "zUpdateMusic"...
-	bankswitch SoundIndex		; Bank switch to sound effects
+	call	zBankSwitchToSound	; Bank switch to sound effects
 
 	ld	a,80h
 	ld	(zDoSFXFlag),a		; Set zDoSFXFlag = 80h (updating sound effects)
@@ -453,7 +446,8 @@ zUpdateEverything:
 	; sound to be played.  This is called after updating the DAC track.
 	; Otherwise it just mucks with the timing loop, forcing an update.
 zUpdateDAC:
-	bankswitch SndDAC_Start		; Bankswitch to the DAC data
+	ld	a,zmake68kBank(SndDAC_Start)
+	call	zBankSwitch		; Bankswitch to the DAC data
 
 	ld	a,2Ah			; DAC port
 	ld	(zYM2612_A0),a		; Set DAC port register
@@ -1339,7 +1333,7 @@ zPauseMusic:
 	ld	b,MUSIC_DAC_FM_TRACK_COUNT	; 1 DAC + 6 FM
 	call	zResumeTrack
 
-	bankswitch SoundIndex		; Now for SFX
+	call	zBankSwitchToSound	; Now for SFX
 
 	ld	a,0FFh			; a = 0FFH
 	ld	(zDoSFXFlag),a		; Set flag to say we are updating SFX
@@ -1477,7 +1471,8 @@ zPlaySegaSound:
 	ld	c,80h		; Command to enable DAC
 	rst	zWriteFMI
 
-	bankswitch Snd_Sega	; We want the Sega sound
+	ld	a,zmake68kBank(Snd_Sega)
+	call	zBankSwitch		; We want the Sega sound
 
 	ld	hl,zmake68kPtr(Snd_Sega) ; was: 9E8Ch
 	ld	de,Snd_Sega.size/2	; was: 30BAh
@@ -1512,7 +1507,7 @@ zPlaySegaSound:
 	; Two samples per 136 cycles, meaning that pcmLoopCounter should used 136 divided by 2.
 
 .stop:
-	call	zBankSwitchToMusic
+	rst	zBankSwitchToMusic
 	ld	c,(ix+zVar.DACEnabled)
 	ld	a,2Bh			; DAC enable/disable register
 	rst	zWriteFMI
@@ -1621,7 +1616,7 @@ zBGMLoad:
 	inc	hl				; Advance pointer
 	ld	d,(hl)				; Read high byte of pointer into d
 	push	hl				; Save 'hl' (will be damaged by bank switch)
-	call	zBankSwitchToMusic		; Bank switch to start of music in ROM!
+	rst	zBankSwitchToMusic		; Bank switch to start of music in ROM!
 	pop	hl				; Restore 'hl'
 
 	; If we bypass the Saxman decompressor, the Z80 engine starts
@@ -1986,7 +1981,7 @@ zPlaySound_CheckSpindash:
 
 ; zloc_975:
 zPlaySound:
-	bankswitch SoundIndex			; Switch to SFX banks
+	call	zBankSwitchToSound		; Switch to SFX banks
 
 	ld	hl,zmake68kPtr(SoundIndex)	; 'hl' points to beginning of SFX bank in ROM window
 	ld	a,c				; 'c' -> 'a'
@@ -2132,7 +2127,8 @@ zPlaySound:
 	dec	b				; One less FM channel
 	jp	nz,.sfx_loadloop		; If more to go, loop!
 
-	jp	zBankSwitchToMusic		; Otherwise, prepare to do music...
+	rst	zBankSwitchToMusic		; Otherwise, prepare to do music...
+	ret
 ; ---------------------------------------------------------------------------
 ; zloc_KillSFXPrio
 zKillSFXPrio:
@@ -2583,12 +2579,13 @@ zFMNoteOff:
 
 ; ||||||||||||||| S U B R O U T I N E |||||||||||||||||||||||||||||||||||||||
 
-; Performs a bank switch to where the music for the current track is at
-; (there are two possible bank locations for music)
+; Performs a bank switch to whatever location the sound driver requests
+
+zBankSwitchToSound:
+	ld	a,zmake68kBank(SoundIndex)
 
 ; zsub_C63:
-zBankSwitchToMusic:
-	ld	a,(zAbsVar.MusicBankNumber)
+zBankSwitch:
 	ld	hl,zBankRegister
 	ld	(hl),a
 	rept 7
@@ -2598,7 +2595,7 @@ zBankSwitchToMusic:
 	xor	a
 	ld	(hl),a
 	ret
-; End of function zBankSwitchToMusic
+; End of function zBankSwitch
 
 ; ---------------------------------------------------------------------------
 ; This is the lookup for Coordination flag routines
@@ -2736,7 +2733,7 @@ cfFadeInToPrevious:
 	ld	bc,zTracksSaveEnd-zTracksSaveStart	; for this many bytes
 	ldir					; Go!
 
-	call	zBankSwitchToMusic
+	rst	zBankSwitchToMusic
 	ld	a,(zSongDAC.PlaybackControl)	; Get DAC's playback bit
 	or	4
 	ld	(zSongDAC.PlaybackControl),a	; Set "SFX is overriding" on it (not normal, but will work for this purpose)
@@ -3159,13 +3156,13 @@ zStoppedChannel:	; General stop track continues here...
 	ld	ix,(zMusicTrackOffs)		; Self-modified code from just above: 'ix' points to corresponding Music FM track
 	bit	2,(ix+zTrack.PlaybackControl)	; If "SFX is overriding this track" is not set...
 	jp	z,zNoVoiceUpdate		; Skip this part (i.e. if SFX was not overriding this track, then nothing to restore)
-	call	zBankSwitchToMusic		; Bank switch back to music track
+	rst	zBankSwitchToMusic		; Bank switch back to music track
 	res	2,(ix+zTrack.PlaybackControl)	; Clear SFX is overriding this track from playback control
 	set	1,(ix+zTrack.PlaybackControl)	; Set track as resting bit
 	ld	a,(ix+zTrack.VoiceIndex)	; Get voice this track was using
 	call	zSetVoiceMusic			; And set it! (takes care of volume too)
 
-	bankswitch SoundIndex
+	call	zBankSwitchToSound
 
 zNoVoiceUpdate:
 	pop	ix	; restore 'ix'
