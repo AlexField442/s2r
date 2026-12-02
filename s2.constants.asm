@@ -1417,8 +1417,8 @@ Sprite_count:			ds.b	1	; the number of sprites drawn in the current frame
 PalCycle_Frame:			ds.w	1	; ColorID loaded in PalCycle
 PalCycle_Timer:			ds.w	1	; number of frames until next PalCycle call
 RNG_seed:			ds.l	1	; used for random number generation
-Game_paused:			ds.w	1	
-				ds.b	4	; $FFFFF63C-$FFFFF63F ; seems unused
+Game_paused:			ds.b	1	
+				ds.b	5	; $FFFFF63B-$FFFFF63F ; seems unused
 DMA_data_thunk:			ds.w	1	; Used as a RAM holder for the final DMA command word. Data will NOT be preserved across V-INTs, so consider this space reserved.
 				ds.w	1	; $FFFFF642-$FFFFF643 ; seems unused
 Hint_flag:			ds.w	1	; unless this is 1, H-int won't run

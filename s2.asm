@@ -702,8 +702,8 @@ Vint_Level:
 	tst.b	(Teleport_timer).w
 	beq.s	.setNormalOrUnderwaterPalette
 	lea	(VDP_control_port).l,a5
-	tst.w	(Game_paused).w	; is the game paused?
-	bne.w	.afterPaletteSetup	; if yes, branch
+	tst.b	(Game_paused).w	; is the game paused?
+	bmi.w	.afterPaletteSetup	; if yes, branch
 	subq.b	#1,(Teleport_timer).w
 	bne.s	+
 	move.b	#0,(Teleport_flag).w
@@ -1564,70 +1564,65 @@ PlaySoundLocal:
 ; ---------------------------------------------------------------------------
 ; Subroutine to pause the game
 ; ---------------------------------------------------------------------------
-
-; ||||||||||||||| S U B R O U T I N E |||||||||||||||||||||||||||||||||||||||
-
 ; sub_1388:
 PauseGame:
-	nop
-	tst.b	(Life_count).w	; do you have any lives left?
-	beq.w	Unpause		; if not, branch
-    if fixBugs
-	; The game still lets you pause if player 2 got a Game Over, or if
-	; either player got a Time Over. The following code fixes this.
-	tst.b	(Life_count_2P).w
-	beq.w	Unpause
-	tst.b	(Time_Over_flag).w
-	bne.w	Unpause
-	tst.b   (Time_Over_flag_2P).w
-	bne.w   Unpause
-    endif
-	tst.w	(Game_paused).w	; is game already paused?
-	bne.s	+		; if yes, branch
-	move.b	(Ctrl_1_Press).w,d0 ; is Start button pressed?
-	or.b	(Ctrl_2_Press).w,d0 ; (either player)
-	andi.b	#button_start_mask,d0
-	beq.s	Pause_DoNothing	; if not, branch
-+
-	move.w	#1,(Game_paused).w	; freeze time
+	tst.b	(Life_count).w				; does Player 1 have any lives left?
+	beq.s	Pause_DoNothing				; if not, branch
+	tst.b	(Life_count_2P).w			; does Player 2 have any lives left?
+	beq.s	Pause_DoNothing				; if not, branch
+	tst.b	(Time_Over_flag).w			; has Player 1 gotten a Time Over?
+	bne.s	Pause_DoNothing				; if yes, branch
+	tst.b   (Time_Over_flag_2P).w			; has Player 2 gotten a Time Over?
+	bne.s   Pause_DoNothing				; if yes, branch
+	tst.b	(Game_paused).w				; is game already paused?
+	bmi.s	Pause_Loop				; if yes, branch
+
+	; Finally pause the game when Start is pressed.
+	move.b	(Ctrl_1_Press).w,d0			; poll controller 1
+	or.b	(Ctrl_2_Press).w,d0			; poll controller 2
+	andi.b	#button_start_mask,d0			; is Start pressed?
+	beq.s	Pause_DoNothing				; if not, branch
+
+	st.b	(Game_paused).w				; freeze time
 	move.b	#MusID_Pause,(Sound_Queue.Music0).w	; pause music
 ; loc_13B2:
 Pause_Loop:
 	move.b	#VintID_Pause,(Vint_routine).w
 	bsr.w	WaitForVint
-	tst.b	(Slow_motion_flag).w	; is slow-motion cheat on?
-	beq.s	Pause_ChkStart		; if not, branch
-	btst	#button_A,(Ctrl_1_Press).w	; is button A pressed?
-	beq.s	Pause_ChkBC		; if not, branch
-	move.b	#GameModeID_TitleScreen,(Game_Mode).w ; set game mode to 4 (title screen)
-	nop
+
+	tst.b	(Slow_motion_flag).w			; is slow-motion cheat on?
+	beq.s	Pause_ChkStart				; if not, branch
+
+	; Handle Debug & Slow-Motion cheats
+	btst	#button_A,(Ctrl_1_Press).w		; is button A pressed?
+	beq.s	Pause_ChkBC				; if not, branch
+	move.b	#GameModeID_TitleScreen,(Game_Mode).w	; set game mode to 4 (title screen)
 	bra.s	Pause_Resume
-; ===========================================================================
+
+Pause_DoNothing:
+	rts
+; ---------------------------------------------------------------------------
 ; loc_13D4:
 Pause_ChkBC:
-	btst	#button_B,(Ctrl_1_Held).w ; is button B pressed?
-	bne.s	Pause_SlowMo		; if yes, branch
-	btst	#button_C,(Ctrl_1_Press).w ; is button C pressed?
-	bne.s	Pause_SlowMo		; if yes, branch
+	btst	#button_B,(Ctrl_1_Held).w		; is button B pressed?
+	bne.s	Pause_SlowMo				; if yes, branch
+	btst	#button_C,(Ctrl_1_Press).w		; is button C pressed?
+	bne.s	Pause_SlowMo				; if yes, branch
 ; loc_13E4:
 Pause_ChkStart:
-	move.b	(Ctrl_1_Press).w,d0	; is Start button pressed?
-	or.b	(Ctrl_2_Press).w,d0	; (either player)
-	andi.b	#button_start_mask,d0
-	beq.s	Pause_Loop	; if not, branch
+	move.b	(Ctrl_1_Press).w,d0			; poll controller 1
+	or.b	(Ctrl_2_Press).w,d0			; poll controller 2
+	andi.b	#button_start_mask,d0			; is Start pressed?
+	beq.s	Pause_Loop				; if not, branch
 ; loc_13F2:
 Pause_Resume:
 	move.b	#MusID_Unpause,(Sound_Queue.Music0).w	; unpause the music
-; loc_13F8:
-Unpause:
-	move.w	#0,(Game_paused).w	; unpause the game
-; return_13FE:
-Pause_DoNothing:
+	sf.b	(Game_paused).w				; unpause the game
 	rts
 ; ===========================================================================
 ; loc_1400:
 Pause_SlowMo:
-	move.w	#1,(Game_paused).w
+	st.b	(Game_paused).w
 	move.b	#MusID_Unpause,(Sound_Queue.Music0).w
 	rts
 ; End of function PauseGame
@@ -46353,8 +46348,8 @@ Obj04_Action:
 ; ===========================================================================
 ; loc_20952:
 Obj04_Animate:
-	tst.w	(Game_paused).w		; is the game paused?
-	bne.s	Obj04_Display		; if yes, branch
+	tst.b	(Game_paused).w		; is the game paused?
+	bmi.s	Obj04_Display		; if yes, branch
 	move.b	#0,objoff_32(a0)	; resume animation
 	subq.b	#3,d2			; use normal frames
 
@@ -46425,8 +46420,8 @@ Obj04_Action2:
 ; ===========================================================================
 ; loc_209E4:
 Obj04_Animate2:
-	tst.w	(Game_paused).w	; is the game paused?
-	bne.w	Obj04_Display				; if yes, branch
+	tst.b	(Game_paused).w	; is the game paused?
+	bmi.w	Obj04_Display				; if yes, branch
 	move.b	#0,objoff_32(a0)			; resume animation
 	subq.b	#2,d2					; use normal frames
 
@@ -88027,8 +88022,8 @@ loc_40DC6:
 Hud_ChkTime:
 	tst.b	(Update_HUD_timer).w	; does the time need updating?
 	beq.s	Hud_ChkLives	; if not, branch
-	tst.w	(Game_paused).w	; is the game paused?
-	bne.s	Hud_ChkLives	; if yes, branch
+	tst.b	(Game_paused).w	; is the game paused?
+	bmi.s	Hud_ChkLives	; if yes, branch
 	lea	(Timer).w,a1
 	cmpi.l	#(9<<(8*2))|(59<<(8*1))|(59<<(8*0)),(a1)+	; is the time 9.59?
 	beq.w	loc_40E84	; if yes, branch
@@ -88135,8 +88130,8 @@ loc_40EDC:
 	bsr.w	Hud_TimeRingBonus
 
 loc_40F18:
-	tst.w	(Game_paused).w
-	bne.s	return_40F4E
+	tst.b	(Game_paused).w
+	bmi.s	return_40F4E
 	lea	(Timer).w,a1
 	cmpi.l	#(9<<(8*2))|(59<<(8*1))|(59<<(8*0)),(a1)+
 	nop			; You can't get a Time Over in Debug Mode, so this branch is dummied-out
@@ -88158,8 +88153,8 @@ return_40F4E:
 ; ===========================================================================
 
 loc_40F50:
-	tst.w	(Game_paused).w
-	bne.w	return_4101A
+	tst.b	(Game_paused).w
+	bmi.w	return_4101A
 	tst.b	(Update_HUD_timer).w
 	beq.s	loc_40F90
 	lea	(Timer).w,a1
