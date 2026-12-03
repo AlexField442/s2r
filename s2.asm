@@ -24957,9 +24957,6 @@ Obj29_MapUnc_11ED0:	include "mappings/sprite/obj29.asm"
 ; ---------------------------------------------------------------------------
 ; Object 25 - A ring (usually only placed through placement mode)
 ; ---------------------------------------------------------------------------
-; OST Variables:
-ring_base_x_pos		= objoff_32	; x-position of primary ring (leftover from Sonic 1)
-
 ; Sprite_11F44: Obj_Ring:
 Obj25:
 	moveq	#0,d0
@@ -24978,7 +24975,6 @@ Obj25_Index:	offsetTable
 ; loc_11F5C: Obj_25_sub_0:
 Obj25_Init:
 	addq.b	#2,routine(a0)
-	move.w	x_pos(a0),ring_base_x_pos(a0)
 	move.l	#Obj25_MapUnc_12382,mappings(a0)
 	move.w	#make_art_tile(ArtTile_ArtNem_Ring,1,0),art_tile(a0)
 	bsr.w	Adjust2PArtPointer
@@ -24989,8 +24985,7 @@ Obj25_Init:
 ; loc_11F90: Obj_25_sub_2:
 Obj25_Animate:
 	move.b	(Rings_anim_frame).w,mapping_frame(a0)
-	move.w	ring_base_x_pos(a0),d0
-	bra.w	MarkObjGone2
+	bra.w	MarkObjGone
 ; ===========================================================================
 ; loc_11F9E: Obj_25_sub_4:
 Obj25_Collect:
