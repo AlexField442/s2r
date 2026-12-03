@@ -25778,19 +25778,12 @@ loc_128C6:			; Determine correct mappings offset.
 	move.l	a1,mappings(a0)
 ; loc_128DE:
 Obj2E_Raise:
-	bsr.s	+
-	bra.w	DisplaySprite
-
-; ||||||||||||||| S U B R O U T I N E |||||||||||||||||||||||||||||||||||||||
-
-+
 	tst.w	y_vel(a0)	; is icon still floating up?
-	bpl.w	+		; if not, branch
+	bpl.s	+		; if not, branch
 	bsr.w	ObjectMove	; update position
 	addi.w	#$18,y_vel(a0)	; reduce upward speed
-	rts
+	bra.w	DisplaySprite
 ; ---------------------------------------------------------------------------
-
 +
 	addq.b	#2,routine(a0)
 	move.w	#$1D,anim_frame_duration(a0)
@@ -25799,15 +25792,12 @@ Obj2E_Raise:
 	cmpa.w	#MainCharacter,a1	; did Sonic break the monitor?
 	beq.s	+			; if yes, branch
 	lea	(Monitors_Broken_2P).w,a2
-
 +
 	moveq	#0,d0
 	move.b	anim(a0),d0
 	add.w	d0,d0
 	move.w	Obj2E_Types(pc,d0.w),d0
 	jmp	Obj2E_Types(pc,d0.w)
-; End of function
-
 ; ===========================================================================
 Obj2E_Types:	offsetTable
 		offsetTableEntry.w robotnik_monitor	; 0 - Static
@@ -69636,7 +69626,7 @@ SSPlayer_DoLevelCollision:
 	moveq	#0,d0
 	move.w	d0,x_vel(a0)
 	move.w	d0,y_vel(a0)
-	move.w	d0,inertia(a0)		; This makes player stop on ground
+	move.w	d0,ss_inertia(a0)		; This makes player stop on ground
 	move.b	d0,ss_slide_timer(a0)
 	bset	#status.player.ss.slowing,status(a0)
 	bsr.w	SSObjectMove
@@ -69651,7 +69641,7 @@ SSPlayer_Collision:
 	clr.b	collision_property(a0)
 	tst.b	ss_dplc_timer(a0)
 	bne.s	return_33E42
-	clr.b	inertia(a0)		; clears only high byte, leaving a bit of speed
+	clr.b	ss_inertia(a0)		; clears only high byte, leaving a bit of speed
 	cmpa.l	#MainCharacter,a0
 	bne.s	+
 	st.b	(SS_Swap_Positions_Flag).w
@@ -69811,7 +69801,7 @@ SSAnim_Delay:
 ; ===========================================================================
 
 SSPlayer_Move:
-	move.w	inertia(a0),d2
+	move.w	ss_inertia(a0),d2
 	move.b	(a2),d0
 	btst	#button_left,d0
 	bne.s	SSPlayer_MoveLeft
@@ -69836,7 +69826,7 @@ SSPlayer_Move:
 	asr.w	#3,d1
 	sub.w	d1,d2
 +
-	move.w	d2,inertia(a0)
+	move.w	d2,ss_inertia(a0)
 	move.b	ss_slide_timer(a0),d0
 	beq.s	+
 	subq.b	#1,d0
@@ -69859,7 +69849,7 @@ SSPlayer_MoveRight:
 	bge.s	+
 	move.w	#-$600,d2
 +
-	move.w	d2,inertia(a0)
+	move.w	d2,ss_inertia(a0)
 	bclr	#status.player.ss.slowing,status(a0)
 	clr.b	ss_slide_timer(a0)
 	rts
@@ -69872,14 +69862,14 @@ SSPlayer_Traction:
 	jsr	(CalcSine).l
 	muls.w	#$50,d1
 	asr.l	#8,d1
-	add.w	d1,inertia(a0)
+	add.w	d1,ss_inertia(a0)
 +
 	move.b	angle(a0),d0
 	bpl.s	return_34048
 	addi_.b	#4,d0
 	cmpi.b	#-$78,d0
 	blo.s	return_34048
-	mvabs.w	inertia(a0),d0
+	mvabs.w	ss_inertia(a0),d0
 	cmpi.w	#$100,d0
 	bhs.s	return_34048
 	move.b	#8,routine(a0)
@@ -69891,7 +69881,7 @@ return_34048:
 SSObjectMove:
 	moveq	#0,d0
 	moveq	#0,d1
-	move.w	inertia(a0),d2
+	move.w	ss_inertia(a0),d2
 	bpl.s	+
 	neg.w	d2
 	lsr.w	#8,d2

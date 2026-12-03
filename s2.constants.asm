@@ -134,7 +134,8 @@ objoff_28 =		subtype ; overlaps subtype, but a few objects use it for other thin
  enum objoff_38=$38,objoff_39=$39,objoff_3A=$3A,objoff_3B=$3B,objoff_3C=$3C,objoff_3D=$3D,objoff_3E=$3E,objoff_3F=$3F
 ; ---------------------------------------------------------------------------
 ; Special Stage object properties:
-ss_dplc_timer = respawn_index
+ss_dplc_timer = objoff_27
+ss_inertia = objoff_28
 ss_x_pos = objoff_2A
 ss_x_sub = objoff_2C
 ss_y_pos = objoff_2E
