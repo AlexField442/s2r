@@ -34782,6 +34782,7 @@ loc_19398:
 	move.b	#1<<render_flags.level_fg,render_flags(a1)
 	move.b	#2,priority(a1)
 	move.b	#16/2,width_pixels(a1)
+	move.b	#3,mapping_frame(a1)
 
 return_19406:
 	rts
