@@ -25797,7 +25797,8 @@ Obj2E_Raise:
 	move.b	anim(a0),d0
 	add.w	d0,d0
 	move.w	Obj2E_Types(pc,d0.w),d0
-	jmp	Obj2E_Types(pc,d0.w)
+	jsr	Obj2E_Types(pc,d0.w)
+	bra.w	DisplaySprite
 ; ===========================================================================
 Obj2E_Types:	offsetTable
 		offsetTableEntry.w robotnik_monitor	; 0 - Static
