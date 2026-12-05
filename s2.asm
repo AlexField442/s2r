@@ -9499,11 +9499,6 @@ Obj5E:
 	move.l	#Obj5E_MapUnc_7070,mappings(a0)
 	move.w	#make_art_tile(ArtTile_ArtNem_SpecialHUD,0,0),art_tile(a0)
 	move.b	#1<<render_flags.level_fg,render_flags(a0)
-    if ~~fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST as it is
-	; overwritten by 'sub3_y_pos'.
-	move.b	#0,priority(a0)
-    endif
 	move.b	#1,routine(a0)
 	bset	#render_flags.multi_sprite,render_flags(a0)
 	moveq	#0,d1
@@ -9903,16 +9898,8 @@ loc_74EA:
 
 loc_7536:
 	move.b	d3,mainspr_childsprites(a0)
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*0,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo_DisplaySprite
-    endif
 ; ===========================================================================
 
 loc_753E:
@@ -9960,46 +9947,22 @@ loc_753E:
 	move.b	d1,sub3_mapframe-subspr_data(a1)	; sub3_mapframe
 	move.w	#$88,sub4_x_pos-subspr_data(a1)		; sub4_x_pos
 	move.b	d0,sub4_mapframe-subspr_data(a1)	; sub4_mapframe
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*0,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo_DisplaySprite
-    endif
 ; ===========================================================================
 +
 	move.w	#$80,sub2_x_pos-subspr_data(a1)	; sub2_x_pos
 	move.b	d0,sub2_mapframe-subspr_data(a1)	; sub2_mapframe
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*0,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo_DisplaySprite
-    endif
 ; ===========================================================================
 +
 	move.w	#$7C,sub2_x_pos-subspr_data(a1)		; sub2_x_pos
 	move.b	d1,sub2_mapframe-subspr_data(a1)	; sub2_mapframe
 	move.w	#$84,sub3_x_pos-subspr_data(a1)		; sub3_x_pos
 	move.b	d0,sub3_mapframe-subspr_data(a1)	; sub3_mapframe
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*0,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo_DisplaySprite
-    endif
 ; ===========================================================================
 
 loc_75DE:
@@ -10044,16 +10007,8 @@ loc_75DE:
 	move.w	#$D8,(a1)	; sub?_x_pos
 +
 	move.b	d2,mainspr_childsprites(a0)
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*0,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo_DisplaySprite
-    endif
 
 ; ||||||||||||||| S U B R O U T I N E |||||||||||||||||||||||||||||||||||||||
 
@@ -29883,29 +29838,11 @@ RunObjectDisplayOnly:
 	; This check prevents objects that do exist, but haven't been initialised yet, from being displayed.
 	_btst	#render_flags.on_screen,render_flags(a0)	; was the object displayed on the previous frame?
 	_beq.s	+						; if not, skip it
-    if fixBugs
-	; If this is a multi-sprite object, then we cannot use its 'priority'
-	; value to display it as it's being used for coordinate data.
-	; In theory, this means that calls to 'DisplaySprite' here could
-	; overflow the 'Object_Display_Lists' buffer and write to 'Object_RAM'
-	; instead, which could be quite disasterous. However, I don't think
-	; it's possible for an object to have a Y coordinate higher than
-	; $7FF, so, in practice, the overflow never occurs. Still, it can
-	; result in objects displaying on a random layer. The best we can do
-	; is force them to display on a certain layer consistently.
-	; This quirk becomes a much bigger problem if you extend the
-	; 'priority' value to 16-bit, such as if you've ported S3K's priority
-	; manager, rather than just the upper byte of the Y coordinate being
-	; read as priority data, the whole word is. This makes it much more
-	; likely to lead to buffer overflow and memory corruption.
 	pea	+(pc)	; This is an optimisation to avoid the need for extra branches: it makes it so '+' will be executed after 'DisplaySprite' or 'DisplaySprite3' return.
 	btst	#render_flags.multi_sprite,render_flags(a0)	; Is this a multi-sprite object?
 	beq.w	DisplaySprite					; If not, display using the object's 'priority' value.
 	move.w	#object_display_list_size*4,d0			; If so, display using a hardcoded priority of 4.
 	bra.w	DisplaySprite3
-    else
-	bsr.w	DisplaySprite
-    endif
 +
 	lea	next_object(a0),a0 ; load 0bj address
 	dbf	d7,RunObjectDisplayOnly
@@ -58042,6 +57979,7 @@ Obj85:
 	move.b	routine(a0),d0
 	move.w	Obj85_Index(pc,d0.w),d1
 	jsr	Obj85_Index(pc,d1.w)
+	move.b	#48/2,width_pixels(a0)
 	move.w	#object_display_list_size*4,d0
 	tst.w	(Two_player_mode).w
 	beq.s	+
@@ -58089,7 +58027,6 @@ Obj85_Init:
 	beq.s	Obj85_Init_Up
 	addq.b	#2,routine(a0)
 	move.b	#64/2,mainspr_width(a0)
-	move.b	#48/2,width_pixels(a0)
 	move.w	x_pos(a0),objoff_2E(a0)
 	move.w	y_pos(a0),objoff_34(a0)
 	move.w	x_pos(a0),d2
@@ -64973,11 +64910,6 @@ Obj89_Init_RaisePillars:
 	move.l	#Obj89_MapUnc_30E04,mappings(a0)
 	ori.b	#1<<render_flags.level_fg,render_flags(a0)
 	move.b	#64/2,mainspr_width(a0)
-    if ~~fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST as it is
-	; overwritten by 'sub3_y_pos'.
-	move.b	#2,priority(a0)
-    endif
 	move.b	#2,boss_subtype(a0)	; => Obj89_Main
 	move.w	#$2AE0,x_pos(a0)
 	move.w	#$388,y_pos(a0)
@@ -65088,16 +65020,8 @@ Obj89_Main_Sub0:
 Obj89_Main_Sub0_Standard:
 	lea	(Ani_obj89_b).l,a1
 	bsr.w	AnimateBoss
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*2,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo37_DisplaySprite
-    endif
 ; ===========================================================================
 ; loc_3067A:
 Obj89_Main_Sub2:
@@ -65124,16 +65048,8 @@ Obj89_Main_Sub2_AtTarget:
 Obj89_Main_Sub2_Standard:
 	lea	(Ani_obj89_b).l,a1
 	bsr.w	AnimateBoss
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*2,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo37_DisplaySprite
-    endif
 ; ===========================================================================
 ; loc_306B8:
 Obj89_Main_Sub4:
@@ -65156,16 +65072,8 @@ Obj89_Main_Sub4:
 Obj89_Main_Sub4_Standard:
 	lea	(Ani_obj89_b).l,a1
 	bsr.w	AnimateBoss
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*2,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo37_DisplaySprite
-    endif
 ; ===========================================================================
 ; loc_30706:
 Obj89_Main_Sub6:
@@ -65194,16 +65102,8 @@ Obj89_Main_Sub6_Standard:
 	bsr.w	Obj89_Main_AlignParts
 	lea	(Ani_obj89_b).l,a1
 	bsr.w	AnimateBoss
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*2,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo37_DisplaySprite
-    endif
 ; ===========================================================================
 ; loc_3075C:
 Obj89_Main_HandleFace:
@@ -65368,16 +65268,8 @@ Obj89_Main_Sub8_Standard:
 	lea	(Ani_obj89_b).l,a1
 	bsr.w	AnimateBoss
 	bsr.w	Obj89_Main_AlignParts
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*2,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo37_DisplaySprite
-    endif
 ; ===========================================================================
 ; loc_308F4:
 Obj89_Main_SubA:
@@ -65422,16 +65314,8 @@ Obj89_Main_SubA_Standard:
 	lea	(Ani_obj89_b).l,a1
 	bsr.w	AnimateBoss
 	bsr.w	Obj89_Main_AlignParts
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*2,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo37_DisplaySprite
-    endif
 ; ===========================================================================
 ; loc_3095C:
 Obj89_Main_SubC:
@@ -65456,16 +65340,8 @@ Obj89_Main_SubC_Standard:
 	lea	(Ani_obj89_b).l,a1
 	bsr.w	AnimateBoss
 	bsr.w	Obj89_Main_AlignParts
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*2,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo37_DisplaySprite
-    endif
 ; ===========================================================================
 
 JmpTo54_DeleteObject ; JmpTo
@@ -65981,11 +65857,6 @@ Obj57_Init:
 	move.l	#Obj57_MapUnc_316EC,mappings(a0)
 	move.w	#make_art_tile(ArtTile_ArtNem_MCZBoss,0,0),art_tile(a0)
 	ori.b	#1<<render_flags.level_fg,render_flags(a0)
-    if ~~fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST as it is
-	; overwritten by 'sub3_y_pos'.
-	move.b	#3,priority(a0)	; gets overwritten
-    endif
 	move.w	#$21A0,x_pos(a0)
 	move.w	#$560,y_pos(a0)
 	move.b	#5,mainspr_mapframe(a0)
@@ -66096,16 +65967,8 @@ Obj57_Main_Sub0_Standard:
 	lea	(Ani_obj57).l,a1
 	bsr.w	AnimateBoss
 	bsr.w	Obj57_TransferPositions
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*3,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo38_DisplaySprite
-    endif
 ; ===========================================================================
 ;loc_3116E:
 Obj57_Main_Sub2: ; boss moving down, stuff falling down
@@ -66123,16 +65986,8 @@ Obj57_Main_Sub2_Standard:
 	lea	(Ani_obj57).l,a1
 	bsr.w	AnimateBoss
 	bsr.w	Obj57_TransferPositions
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*3,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo38_DisplaySprite
-    endif
 ; ===========================================================================
 ;loc_311AA:
 Obj57_Main_Sub4: ; moving down, stop stuff falling down
@@ -66170,16 +66025,8 @@ Obj57_Main_Sub4_Standard:
 	lea	(Ani_obj57).l,a1
 	bsr.w	AnimateBoss
 	bsr.w	Obj57_TransferPositions
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*3,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo38_DisplaySprite
-    endif
 ; ===========================================================================
 ;loc_3124A:
 Obj57_Main_Sub6: ; digger transition (rotation), moving back and forth
@@ -66233,16 +66080,8 @@ Obj57_Main_Sub6_Standard:
 	lea	(Ani_obj57).l,a1
 	bsr.w	AnimateBoss
 	bsr.w	Obj57_TransferPositions
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*3,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo38_DisplaySprite
-    endif
 ; ===========================================================================
 ;loc_3130A:
 Obj57_TransferPositions:
@@ -66439,16 +66278,8 @@ Obj57_Main_Sub8_Standard:
 	move.w	(Boss_Y_pos).w,y_pos(a0)
 	move.w	(Boss_X_pos).w,x_pos(a0)
 	bsr.w	Obj57_TransferPositions
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*3,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo38_DisplaySprite
-    endif
 ; ===========================================================================
 ;loc_31526:
 Obj57_Main_SubA: ; slowly hovering down, no explosions
@@ -66500,16 +66331,8 @@ Obj57_Main_SubA_Standard:
 	move.w	(Boss_Y_pos).w,y_pos(a0)
 	move.w	(Boss_X_pos).w,x_pos(a0)
 	bsr.w	Obj57_TransferPositions
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*3,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo38_DisplaySprite
-    endif
 ; ===========================================================================
 ;loc_315A6:
 Obj57_Main_SubC: ; moving away fast
@@ -66532,16 +66355,8 @@ Obj57_Main_SubC_Standard:
 	lea	(Ani_obj57).l,a1
 	bsr.w	AnimateBoss
 	bsr.w	Obj57_TransferPositions
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*3,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo38_DisplaySprite
-    endif
 ; ===========================================================================
 
 JmpTo56_DeleteObject ; JmpTo
@@ -66644,11 +66459,6 @@ Obj51_Init:
 	move.l	#Obj51_MapUnc_320EA,mappings(a0)
 	move.w	#make_art_tile(ArtTile_ArtNem_CNZBoss_Fudge,0,0),art_tile(a0)
 	ori.b	#1<<render_flags.level_fg,render_flags(a0)
-    if ~~fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST as it is
-	; overwritten by 'sub3_y_pos'.
-	move.b	#3,priority(a0)
-    endif
 	move.w	#$2A46,x_pos(a0)
 	move.w	#$654,y_pos(a0)
 	move.b	#0,mainspr_mapframe(a0)
@@ -66871,16 +66681,8 @@ loc_31C08:
 	bsr.w	loc_31C92
 	lea	(Ani_obj51).l,a1
 	bsr.w	AnimateBoss
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*3,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo39_DisplaySprite
-    endif
 ; ===========================================================================
 
 loc_31C22:
@@ -67017,16 +66819,8 @@ loc_31DB8:
 	move.w	(Boss_Y_pos).w,y_pos(a0)
 	move.w	(Boss_X_pos).w,x_pos(a0)
 	bsr.w	loc_31E76
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*3,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo39_DisplaySprite
-    endif
 ; ===========================================================================
 
 loc_31DCC:
@@ -67068,16 +66862,8 @@ loc_31E0E:
 	move.w	(Boss_Y_pos).w,y_pos(a0)
 	move.w	(Boss_X_pos).w,x_pos(a0)
 	bsr.w	loc_31E76
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*3,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo39_DisplaySprite
-    endif
 ; ===========================================================================
 
 loc_31E2A:
@@ -67101,16 +66887,8 @@ loc_31E4A:
 	bsr.w	loc_31E76
 	lea	(Ani_obj51).l,a1
 	bsr.w	AnimateBoss
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*3,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo39_DisplaySprite
-    endif
 ; ===========================================================================
 
 JmpTo58_DeleteObject ; JmpTo
@@ -67390,11 +67168,6 @@ Obj54_Init:
 	move.l	#Obj54_MapUnc_32DC6,mappings(a0)
 	move.w	#make_art_tile(ArtTile_ArtNem_MTZBoss,0,0),art_tile(a0)
 	ori.b	#1<<render_flags.level_fg,render_flags(a0)
-    if ~~fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST as it is
-	; overwritten by 'sub3_y_pos'.
-	move.b	#3,priority(a0)
-    endif
 	move.w	#$2B50,x_pos(a0)
 	move.w	#$380,y_pos(a0)
 	move.b	#2,mainspr_mapframe(a0)
@@ -67488,16 +67261,8 @@ Obj54_MainSub0:
 	lea	(Ani_obj53).l,a1
 	bsr.w	AnimateBoss
 	bsr.w	Obj54_AlignSprites
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*3,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo40_DisplaySprite
-    endif
 ; ===========================================================================
 ;loc_3243C
 Obj54_Float:
@@ -67545,16 +67310,8 @@ Obj54_Display:
 	lea	(Ani_obj53).l,a1
 	bsr.w	AnimateBoss
 	bsr.w	Obj54_AlignSprites
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*3,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo40_DisplaySprite
-    endif
 ; ===========================================================================
 ;loc_324DC
 Obj54_MainSub4:
@@ -67861,16 +67618,8 @@ Obj54_MainSub10:
 	lea	(Ani_obj53).l,a1
 	bsr.w	AnimateBoss
 	bsr.w	Obj54_AlignSprites
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*3,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo40_DisplaySprite
-    endif
 ; ===========================================================================
 ;loc_32864
 Obj54_MainSub12:
@@ -67897,16 +67646,8 @@ Obj54_MainSub12:
 	lea	(Ani_obj53).l,a1
 	bsr.w	AnimateBoss
 	bsr.w	Obj54_AlignSprites
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*3,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo40_DisplaySprite
-    endif
 ; ===========================================================================
 
 JmpTo60_DeleteObject ; JmpTo
@@ -68425,11 +68166,6 @@ Obj55_Init:
 	move.l	#Obj55_MapUnc_33756,mappings(a0)
 	move.w	#make_art_tile(ArtTile_ArtNem_OOZBoss,0,0),art_tile(a0)
 	ori.b	#1<<render_flags.level_fg,render_flags(a0)
-    if ~~fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST as it is
-	; overwritten by 'sub3_y_pos'.
-	move.b	#3,priority(a0)
-    endif
 	bset	#render_flags.multi_sprite,render_flags(a0)	; object consists of multiple sprites
 	move.b	#0,mainspr_childsprites(a0)
 	addq.b	#2,boss_subtype(a0)	; => Obj55_Main
@@ -68556,16 +68292,8 @@ Obj55_Main_End:
 	lea	(Ani_obj55).l,a1
 	bsr.w	AnimateBoss
 	bsr.w	Obj55_AlignSprites
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*3,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo41_DisplaySprite
-    endif
 ; ===========================================================================
 ; loc_33174:
 Obj55_HandleHits:
@@ -68605,30 +68333,14 @@ Obj55_Main_Defeated:
 	cmpi.w	#$1E,(Boss_Countdown).w		; has boss waited for a certain ammount of time?
 	bhs.s	Obj55_Explode			; if not, branch
 	move.b	#$B,mainspr_mapframe(a0)	; use defeated animation
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*3,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo41_DisplaySprite
-    endif
 ; ===========================================================================
 ; loc_331C2:
 Obj55_Explode:
 	bsr.w	Boss_LoadExplosion
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*3,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo41_DisplaySprite
-    endif
 ; ===========================================================================
 ; loc_331CA:
 Obj55_Main_Defeated_Part2:
@@ -68655,16 +68367,8 @@ Obj55_ChkDelete:
 Obj55_Defeated_Sink:
 	addi_.w	#1,y_pos(a0)
 	bsr.s	Obj55_AlignSprites
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*3,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo41_DisplaySprite
-    endif
 ; ===========================================================================
 
 BranchTo_JmpTo62_DeleteObject ; BranchTo
@@ -68819,16 +68523,8 @@ Obj55_LaserShooter_Lower:
 Obj55_LaserShooter_End:
 	bsr.w	Obj55_LaserShooter_FacePlayer
 	bsr.w	Obj55_LaserShooter_Wind
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*3,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo41_DisplaySprite
-    endif
 ; ===========================================================================
 ; sets the laser shooter's y velocity so that it moves toward its target
 ; loc_333C6:
@@ -68949,16 +68645,8 @@ Obj55_SpikeChain_Main:
 ; loc_334E6:
 Obj55_SpikeChain_End:
 	bsr.w	Obj55_SpikeChain_SetAnimFrame
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	move.w	#object_display_list_size*3,d0
 	jmp	(DisplaySprite3).l
-    else
-	jmpto	JmpTo41_DisplaySprite
-    endif
 ; ===========================================================================
 ; loc_334EE:
 Obj55_SpikeChain_Move:
@@ -71652,11 +71340,6 @@ Obj5A_CreateRingsToGoText:
 	move.w	#make_art_tile(ArtTile_ArtNem_SpecialHUD,2,0),art_tile(a1)
 	move.b	#ObjID_SSMessage,id(a1) ; load obj5A
 	move.b	#1<<render_flags.level_fg,render_flags(a1)
-    if ~~fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST as it is
-	; overwritten by 'sub3_y_pos'.
-	move.b	#1,priority(a1)
-    endif
 	bset	#render_flags.multi_sprite,render_flags(a1)
 	move.b	#0,mainspr_childsprites(a1)
 	move.b	#$E,routine(a1)	; => Obj5A_RingsNeeded
@@ -71720,13 +71403,6 @@ Init_Obj5A:
 	move.l	#Obj5A_MapUnc_35E1E,mappings(a1)
 	move.w	#make_art_tile(ArtTile_ArtNem_SpecialMessages,2,0),art_tile(a1)
 	move.b	#1<<render_flags.level_fg,render_flags(a1)
-    if ~~fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST as it is
-	; overwritten by 'sub3_y_pos'. This object doesn't use the
-	; multi-sprite system, but it does share display code with one, so
-	; this might as well be removed since it won't be used.
-	move.b	#1,priority(a1)
-    endif
 	rts
 ; ===========================================================================
 ;loc_35706
@@ -71820,17 +71496,9 @@ Obj5A_FlashMessage:
 	move.b	(Vint_runcount+3).w,d0
 	andi.b	#7,d0
 	cmpi.b	#6,d0
-    if fixBugs
-	; Multi-sprite objects cannot use the 'priority' SST value, so they
-	; must use 'DisplaySprite3' instead of 'DisplaySprite'.
-	; This object's 'priority' is overwritten by 'sub3_y_pos', causing it
-	; to display on the wrong layer.
 	bhs.s	+
 	move.w	#object_display_list_size*1,d0
 	jmp	(DisplaySprite3).l
-    else
-	blo.w	JmpTo44_DisplaySprite
-    endif
 +
 	rts
 ; ===========================================================================
