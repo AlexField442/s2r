@@ -5455,18 +5455,36 @@ WindTunnel:
 	blo.w	WindTunnel_Leave	; branch, if main character is too far up
 	cmp.w	windtunnel_max_y_pos(a2),d2
 	bhs.s	WindTunnel_Leave	; branch, if main character is too far down
+
+    if fixBugs
+	; d0 was overwritten earlier but here it's used as if it wasn't!
+	; Luckily, the upper byte of Sonic's X-position remains mostly in d0,
+	; so the routine luckily still mostly works out of sheer, dumb luck.
+	move.w	x_pos(a1),d0				; get Sonic's current X-position again
+    endif
 	tst.b	(WindTunnel_holding_flag).w
 	bne.w	WindTunnel_End
 	cmpi.b	#4,routine(a1)		; is the main character hurt, dying, etc. ?
 	bhs.s	WindTunnel_LeaveHurt	; if yes, branch
 	move.b	#1,(WindTunnel_flag).w	; affects character animation and bubble movement
+
 	subi_.w	#4,x_pos(a1)	; move main character to the left
 	move.w	#-$400,x_vel(a1)
 	move.w	#0,y_vel(a1)
 	move.b	#AniIDSonAni_Float2,anim(a1)
 	bset	#status.player.in_air,status(a1)	; set "in-air" bit
+    if fixBugs
+	bclr	#status.player.rolljumping,status(a1)	; clear "roll-jump" bot
+    endif
 	btst	#button_up,(Ctrl_1_Held).w	; is Up being pressed?
 	beq.s	+				; if not, branch
+    if fixBugs
+	; Knuckles in Sonic 2 prevents players from going above wind-tunnels,
+	; likely due to how strange it looked.
+	move.w	y_pos(a1),d2				; get Sonic's Y-position
+	cmp.w	2(a2),d2				; is Sonic about to go above the wind tunnel?
+	bls.s	+					; if yes, branch
+    endif
 	subq.w	#1,y_pos(a1)	; move up
 +
 	btst	#button_down,(Ctrl_1_Held).w	; is Down being pressed?
@@ -14851,11 +14869,20 @@ InitCameraValues:
 	bne.s	+			; if yes, branch
 	move.w	d0,(Camera_BG_Y_pos).w
 	move.w	d0,(Camera_BG2_Y_pos).w
+    if fixBugs
+	; This is also saved/restored for lampposts, but not for initial level loads.
+	; It's technically not really needed, but should be here for consistency.
+	move.w	d0,(Camera_BG3_Y_pos).w
+    endif
 	move.w	d1,(Camera_BG_X_pos).w
 	move.w	d1,(Camera_BG2_X_pos).w
 	move.w	d1,(Camera_BG3_X_pos).w
 	move.w	d0,(Camera_BG_Y_pos_P2).w
 	move.w	d0,(Camera_BG2_Y_pos_P2).w
+    if fixBugs
+	; Ditto.
+	move.w	d0,(Camera_BG3_Y_pos_P2).w
+    endif
 	move.w	d1,(Camera_BG_X_pos_P2).w
 	move.w	d1,(Camera_BG2_X_pos_P2).w
 	move.w	d1,(Camera_BG3_X_pos_P2).w
@@ -43976,6 +44003,13 @@ loc_1EBE6:
 	andi.b	#$38,d1
 	bne.s	+
 	addq.w	#8,d2
+    if fixBugs
+	; Sonic's push sensor doesn't account for his smaller rolling hitbox,
+	; making it more likely that they will be stopped by a shallow slope.
+	btst	#status.player.rolling,status(a0)	; is Sonic rolling?
+	beq.s	+				; if not, branch
+	subq.w	#5,d2				; if so, move push sensor up a bit
+    endif
 +
 	cmpi.b	#$40,d0
 	beq.w	CheckLeftWallDist_Part2		; Player is going mostly left
