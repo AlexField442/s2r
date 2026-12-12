@@ -123,8 +123,8 @@ objoff_B =		x_sub+1 ; unused
 objoff_E =		y_sub+0	; unused
 objoff_F =		y_sub+1 ; unused
 objoff_10 =		x_vel
-objoff_14 =		inertia+0
-objoff_15 =		inertia+1
+objoff_14 =		width_pixels+0
+objoff_15 =		width_pixels+1
 objoff_1F =		anim_frame_duration+1
 objoff_23 =		respawn_index
 objoff_27 =		$27
@@ -1048,6 +1048,15 @@ object_display_list_size_bits =		7
 object_display_list_size =		1<<object_display_list_size_bits ; How big a list is
 total_object_display_lists_bits =	3
 total_object_display_lists =		1<<total_object_display_lists_bits ; How many lists there are
+
+priority_0 =				object_display_list_size*0
+priority_1 =				object_display_list_size*1
+priority_2 =				object_display_list_size*2
+priority_3 =				object_display_list_size*3
+priority_4 =				object_display_list_size*4
+priority_5 =				object_display_list_size*5
+priority_6 =				object_display_list_size*6
+priority_7 =				object_display_list_size*7
 
 ; ---------------------------------------------------------------------------
 ; I run the main 68k RAM addresses through this function
